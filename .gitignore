@@ -1,0 +1,30 @@
+# Стенд воркшопа Agentic Bitrix 2.0 (декабрь 2026) — репозиторий лежит в корне сайта Omut.
+# Трекаем пользовательский код, публичную точку /vacancies/ и материалы занятий. Ядро, БД и зависимости — нет.
+
+# Публичная часть: всё, кроме /local/ и /vacancies/
+/www/*
+!/www/local/
+!/www/vacancies/
+/www/local/php_interface/dbconn.php
+/www/local/.settings_extra.php
+
+# Зависимости
+/vendor/
+/node_modules/
+/e2e/vendor/
+/e2e/node_modules/
+/e2e/tests/Browser/Screenshots/
+
+# Артефакты npx skills и личные настройки IDE / харнессов
+/agent/
+/.claude/skills/bitrix-*
+/.claude/settings.local.json
+/.claude/worktrees/
+/.aiforopenide/
+/.idea/
+/.cursor/
+
+# Служебное и посторонние файлы
+.DS_Store
+*.log
+*.docx

@@ -1,0 +1,355 @@
+{
+  "version": 2,
+  "skills": {
+    "bitrix-background-jobs": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-background-jobs/SKILL.md",
+      "computedHash": "0af8f6b604db429b96107357651235f8c71f78c02a0c7acbe53961030c15d6d0"
+    },
+    "bitrix-bizproc": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-bizproc/SKILL.md",
+      "computedHash": "7192106a20a7ba36e5852625ee47e4a64f8c213f2049cceac594d0ce058a09da"
+    },
+    "bitrix-caching": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-caching/SKILL.md",
+      "computedHash": "078f3b87412c688adfe6873d7ec02263cf9e9f877ed8bad23869c6827629eca1"
+    },
+    "bitrix-catalog": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-catalog/SKILL.md",
+      "computedHash": "456d3daabc273eb7af1f9118e173e1b4516615c5119a228c3d6fc3f2e8c63510"
+    },
+    "bitrix-cms-basics": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-cms-basics/SKILL.md",
+      "computedHash": "b6e86a7f8262d56c5db9844eabb72909942e9e312e0d4233cfbe90fea99c3927"
+    },
+    "bitrix-components": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-components/SKILL.md",
+      "computedHash": "be0fdc4fe08c43ca472d636bdca8a1a955b799a9c2df99c04beaa85e13c76400"
+    },
+    "bitrix-console-commands": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-console-commands/SKILL.md",
+      "computedHash": "15b2845695562167c8b27e079c61358202e37cc3685024573e6dc95e2d1d3476"
+    },
+    "bitrix-controllers": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-controllers/SKILL.md",
+      "computedHash": "61f1866007bcf65223055d9b0444f934bd59bd1362955d801d8f965061ac3428"
+    },
+    "bitrix-database": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-database/SKILL.md",
+      "computedHash": "33d422ad0bdb7076a7e82e95f3634e2e9a316019c34906a05cb8cf839a721a4b"
+    },
+    "bitrix-datetime": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-datetime/SKILL.md",
+      "computedHash": "3e6114e15c72a03cf134b52afaac695379161575f696c6a68b5527c8d18ba51b"
+    },
+    "bitrix-documentgenerator": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-documentgenerator/SKILL.md",
+      "computedHash": "a2e15f81167a7b9317988ff701d6df30b3396443fbb0ae1894ab734f6eae33b1"
+    },
+    "bitrix-events": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-events/SKILL.md",
+      "computedHash": "117789e45b91eec7549e2eaa5afdf8594d9994b1a1ac867f285a4d01fc7889aa"
+    },
+    "bitrix-extensions": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-extensions/SKILL.md",
+      "computedHash": "edf18f2935e126a220c186b309d048e244e2b4ae081f92174a8a115c51ff62dc"
+    },
+    "bitrix-files": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-files/SKILL.md",
+      "computedHash": "ea7d52b8231d4246bc5daa63884330c9dfac1f35be01de52b86270c4d712e18d"
+    },
+    "bitrix-framework": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-framework/SKILL.md",
+      "computedHash": "cdfa9c11b5aae3dfb01b1e8f4c0123c69919c82a9238f807d77b3aaf6b740ae8"
+    },
+    "bitrix-highloadblock": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-highloadblock/SKILL.md",
+      "computedHash": "08febafae73482b41026ef18d686ffa77aeed4eeb0415c13614e428f8cd2da59"
+    },
+    "bitrix-http-client": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-http-client/SKILL.md",
+      "computedHash": "40f1b0c50d3e0a0b00d9d9cb506e3e0f90fbe1c77bcef415b4b9d23d0f87de9d"
+    },
+    "bitrix-iblocks": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-iblocks/SKILL.md",
+      "computedHash": "706721e2165c3a47ac2add3fdc7cf423c78973af9e5702fcf9f4bdc7b2fe2b66"
+    },
+    "bitrix-landing": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-landing/SKILL.md",
+      "computedHash": "1609979b708991df4385fb87ee42d87e5f2bbf3c973c45a396edd73f81321e58"
+    },
+    "bitrix-localization": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-localization/SKILL.md",
+      "computedHash": "a47b4803d4c356034cdf924b3c1d647019401dc98407bd094e0c5b2df3d95058"
+    },
+    "bitrix-logger": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-logger/SKILL.md",
+      "computedHash": "0e4390b28e9dd5b90ef993f11711e398a05d010f70d203a94f5e2b40ffe53d8d"
+    },
+    "bitrix-mail": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-mail/SKILL.md",
+      "computedHash": "afe96783a4301928e866267846b39f6a72e64ab753b080e3cfbddf401aa5952a"
+    },
+    "bitrix-modules": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-modules/SKILL.md",
+      "computedHash": "c0ca8fbb43bea4cd913c244a6790e483854fbf01a682d0a5eaf1c47d457a26a8"
+    },
+    "bitrix-orm": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-orm/SKILL.md",
+      "computedHash": "ff27ac524f8c4a3751c3053328d07a313c207d1219f24d1ba7762d6704017e73"
+    },
+    "bitrix-performance": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-performance/SKILL.md",
+      "computedHash": "997f0c620e6cf2608cc5d3ffe0965b9954a9bf7ef2a1eb79e86088ebe2b8a340"
+    },
+    "bitrix-postgresql": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-postgresql/SKILL.md",
+      "computedHash": "d781b8a0996586962eee21def96ecf4f43094c3530743382196fddd06ffe300f"
+    },
+    "bitrix-project-structure": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-project-structure/SKILL.md",
+      "computedHash": "873c0056c4cc664d4838a82a7d210ef0f1bce5f43d68427412d447c0375ae0ff"
+    },
+    "bitrix-pull": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-pull/SKILL.md",
+      "computedHash": "5b881024d1454fc68be87f623b4c55a74740a423758eb208aa1cd58786fcc417"
+    },
+    "bitrix-request-response": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-request-response/SKILL.md",
+      "computedHash": "3dced33f2e62e04ab9bc21076a77bef2d064db3b93eaf32d9a5e4eec82d8145f"
+    },
+    "bitrix-rest": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-rest/SKILL.md",
+      "computedHash": "aefde1d3ae6f1be06254843593d63ed294b8d8f9cc8d3e789cf28d232172eeec"
+    },
+    "bitrix-result-and-errors": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-result-and-errors/SKILL.md",
+      "computedHash": "76c73cbc55cf03a34e24ed3a88cedfb83b0ed096c7ad94fbeb37149e1efc645c"
+    },
+    "bitrix-routing": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-routing/SKILL.md",
+      "computedHash": "8890c79d6424784016d4327d75041a54403fe275c2b667ef9b265718894d75c7"
+    },
+    "bitrix-sale": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-sale/SKILL.md",
+      "computedHash": "6a6a1bf3f6a5637d0ccc58f9609d7755f6f90c2408d690c0d398a7c1a4cd17af"
+    },
+    "bitrix-search": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-search/SKILL.md",
+      "computedHash": "29a6babadc7e8ce68f5bf92008d1dc11e4b45737aa414b0f6e120430572b2680"
+    },
+    "bitrix-security": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-security/SKILL.md",
+      "computedHash": "3c0136f676572d4279d613e21e97999bc31bc796baa2606f5927cd022382a540"
+    },
+    "bitrix-seo": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-seo/SKILL.md",
+      "computedHash": "f9baccbc89efb7a8662f13b4e6833d62e3fb643eee24d48cc874bc42997c934b"
+    },
+    "bitrix-service-locator": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-service-locator/SKILL.md",
+      "computedHash": "f1ad047e931885985ab036fb19cec42d9f2f7b44606c7351d685c7d2d1009442"
+    },
+    "bitrix-sessions": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-sessions/SKILL.md",
+      "computedHash": "d4c8320f3985f5edb6a075c670982cee219dd821c93af6dc2bd8e64926e25265"
+    },
+    "bitrix-settings": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-settings/SKILL.md",
+      "computedHash": "18bb461b3faa94ad4d7a84b577d3f1d0830e4ad85a87f7ceeeccd9fccd73c578"
+    },
+    "bitrix-sprint-migration": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-sprint-migration/SKILL.md",
+      "computedHash": "6b95c6f525e23846c75be3b8f0e5ec0a40db5896c85f59b09c563260eba25cd7"
+    },
+    "bitrix-storage": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-storage/SKILL.md",
+      "computedHash": "af2e4862c4d1ec075df86a1e23fd9f79f08e9081599812b7781e0b723c164d5b"
+    },
+    "bitrix-ui": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-ui/SKILL.md",
+      "computedHash": "78178d0c7a45d491b99effc34623be109f2ce46c2e7936b1cd95f29d42b3d876"
+    },
+    "bitrix-validation": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-validation/SKILL.md",
+      "computedHash": "0031be90f05a6151ba236590a6876479dc85076afdef7cba5efd56bcab2a0c3c"
+    },
+    "bitrix-vue": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix-vue/SKILL.md",
+      "computedHash": "84733bb125f0798e57e102b0d2ee3f5460badfc81a9d91cb13c34180d1fb1efe"
+    },
+    "bitrix24-ai-tools": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix24-ai-tools/SKILL.md",
+      "computedHash": "e1aac8cda7e8b973dd69188fc065c7a3b69dc9d13aa887cdd5261b0dcc45b673"
+    },
+    "bitrix24-crm": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix24-crm/SKILL.md",
+      "computedHash": "34d44ff3164984b30588fba6d341313fbf6ec28dd7bf2c46bb5a4885efbf63e6"
+    },
+    "bitrix24-im": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix24-im/SKILL.md",
+      "computedHash": "065926eec7cbfdfb0860c277e7795b9d827f4298dda469723193c3d7778f3ad8"
+    },
+    "bitrix24-portal": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix24-portal/SKILL.md",
+      "computedHash": "0dac43c124623e233b1881ff51559169398c56dac1053afe2bf4a7ad5ce79987"
+    },
+    "bitrix24-rest-api": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix24-rest-api/SKILL.md",
+      "computedHash": "f025e19c918f59710f43339330997c162c87d82d87aa226cc9278cfc04bc0556"
+    },
+    "bitrix24-tasks": {
+      "source": "bxmaximum/bitrix-framework-skills",
+      "commit": "833c13266c6e2eb0ae083c13bd4a94da9b861987",
+      "sourceType": "github",
+      "skillPath": "skills/bitrix24-tasks/SKILL.md",
+      "computedHash": "24d1100448a1dfcbc48963e3c664cb385d483ad261c96b25933ee7ad4d862933"
+    }
+  }
+}
