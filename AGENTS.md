@@ -30,3 +30,13 @@
 | Магазин | `bitrix-catalog`, `bitrix-sale` |
 | Автоматизация, API | `bitrix-bizproc`, `bitrix-rest` |
 | Битрикс24 | `bitrix24-rest-api`, `bitrix24-ai-tools`, `bitrix24-crm`, `bitrix24-tasks`, `bitrix24-im`, `bitrix24-portal` |
+| Тестирование легаси | `pest-browser-characterization` (отдельный `e2e/` на Pest 5 + Playwright) |
+
+## Стенд и команды (Omut)
+
+- Корень сайта: `DOCUMENT_ROOT` = `www/`, main `26.1100.0`, PHP `8.5`, MySQL `8.4`, URL `http://agentic-12-26.bitrix:8765` (или свой `SITE_URL`).
+- PHP из Omut (с нужным `php.ini` и `ext-sockets`): `export PATH="$HOME/Library/Application Support/Omut/bin/shims:$PATH"`.
+- CLI Битрикса — из `www/`: `cd www && php bitrix/bitrix.php <команда> -n`.
+- Сброс данных стенда «Вакансии»: `php docs/legacy/seed.php` (из корня сайта).
+- Браузерные тесты: `cd e2e && ./vendor/bin/pest` (при другом хосте — `SITE_URL=http://workshop.bitrix ./vendor/bin/pest`).
+- При рефакторинге легаси каталог `e2e/tests/` не редактировать без явного указания человека.
