@@ -196,70 +196,90 @@ function legacy_check_phone($phone)
 }
 
 /**
- * Просмотры вакансии из статистики. Вызывается в цикле по списку — "потом оптимизируем".
+ * Просмотры вакансии из статистики (шов -> Ws\Vacancies\Public\Service\StatService).
  */
 function legacy_get_views($vacancyId)
 {
-	global $DB;
 	$vacancyId = intval($vacancyId);
-	if ($vacancyId <= 0) {
+	if ($vacancyId <= 0 || !\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
 		return 0;
 	}
-	$rs = $DB->Query("SELECT VIEWS FROM " . LEGACY_STAT_TABLE . " WHERE VACANCY_ID = " . $vacancyId, false, "File: " . __FILE__ . "<br>Line: " . __LINE__);
-	if ($rs && ($ar = $rs->Fetch())) {
-		return intval($ar["VIEWS"]);
-	}
-	return 0;
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\StatService::class)
+		->getViews($vacancyId);
 }
 
 /**
- * +1 к просмотрам
+ * +1 к просмотрам (шов -> StatService)
  */
 function legacy_register_view($vacancyId)
 {
-	global $DB;
 	$vacancyId = intval($vacancyId);
-	if ($vacancyId <= 0) {
+	if ($vacancyId <= 0 || !\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
 		return false;
 	}
-	$sql = "INSERT INTO " . LEGACY_STAT_TABLE . " (VACANCY_ID, VIEWS, LAST_VIEW) VALUES (" . $vacancyId . ", 1, " . $DB->GetNowFunction() . ")"
-		. " ON DUPLICATE KEY UPDATE VIEWS = VIEWS + 1, LAST_VIEW = " . $DB->GetNowFunction();
-	$DB->Query($sql, false, "File: " . __FILE__ . "<br>Line: " . __LINE__);
+	\Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\StatService::class)
+		->registerView($vacancyId);
 	return true;
 }
 
 /**
- * Количество откликов по вакансии
+ * Количество откликов по вакансии (шов -> StatService)
  */
 function legacy_get_response_count($vacancyId)
 {
-	global $DB;
 	$vacancyId = intval($vacancyId);
-	$rs = $DB->Query("SELECT COUNT(*) CNT FROM " . LEGACY_RESPONSE_TABLE . " WHERE VACANCY_ID = " . $vacancyId . " AND STATUS <> 'SPAM'", false, "File: " . __FILE__ . "<br>Line: " . __LINE__);
-	if ($rs && ($ar = $rs->Fetch())) {
-		return intval($ar["CNT"]);
+	if ($vacancyId <= 0 || !\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+		return 0;
 	}
-	return 0;
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\StatService::class)
+		->getResponseCount($vacancyId);
 }
 
 /**
- * Топ вакансий по просмотрам: VACANCY_ID => VIEWS
+ * Откликов за неделю по вакансии (включая SPAM — баг №2, шов -> StatService)
+ */
+function legacy_get_week_response_count($vacancyId)
+{
+	$vacancyId = intval($vacancyId);
+	if ($vacancyId <= 0 || !\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+		return 0;
+	}
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\StatService::class)
+		->getWeekResponseCount($vacancyId);
+}
+
+/**
+ * Сводка откликов за неделю (шов -> StatService)
+ */
+function legacy_get_week_summary()
+{
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+		return array("count" => 0, "vacancies" => 0);
+	}
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\StatService::class)
+		->getWeekSummary();
+}
+
+/**
+ * Топ вакансий по просмотрам: VACANCY_ID => VIEWS (шов -> StatService)
  */
 function legacy_get_popular_ids($limit = 5)
 {
-	global $DB;
 	$limit = intval($limit);
 	if ($limit <= 0) {
 		$limit = 5;
 	}
-	$result = array();
-	$rs = $DB->Query("SELECT VACANCY_ID, VIEWS FROM " . LEGACY_STAT_TABLE . " ORDER BY VIEWS DESC, VACANCY_ID ASC LIMIT " . $limit, false, "File: " . __FILE__ . "<br>Line: " . __LINE__);
-	if ($rs) {
-		while ($ar = $rs->Fetch()) {
-			$result[intval($ar["VACANCY_ID"])] = intval($ar["VIEWS"]);
-		}
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+		return array();
 	}
-	return $result;
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\StatService::class)
+		->getPopularIds($limit);
 }
 
 /**

@@ -30,18 +30,8 @@ $baseUrl = $arResult["BASE_URL"];
 	// сколько откликов — считаем прямо здесь, в компоненте этого нет
 	$responseCount = legacy_get_response_count($arItem["ID"]);
 
-	// сколько откликов за последнюю неделю — HR просили показывать "горячесть"
-	$rsWeek = $DB->Query(
-		"SELECT COUNT(*) CNT FROM " . LEGACY_RESPONSE_TABLE
-		. " WHERE VACANCY_ID = " . intval($arItem["ID"])
-		. " AND CREATED >= DATE_SUB(" . $DB->GetNowFunction() . ", INTERVAL 7 DAY)",
-		false,
-		"File: " . __FILE__ . "<br>Line: " . __LINE__
-	);
-	$weekCount = 0;
-	if ($rsWeek && ($arWeek = $rsWeek->Fetch())) {
-		$weekCount = intval($arWeek["CNT"]);
-	}
+	// сколько откликов за последнюю неделю — HR просили показывать "горячесть" (шов -> StatService)
+	$weekCount = legacy_get_week_response_count($arItem["ID"]);
 ?>
 
 	<div class="lv-detail">
@@ -308,17 +298,12 @@ $baseUrl = $arResult["BASE_URL"];
 			<? endif ?>
 
 			<?
-			// сводка по откликам за неделю — просили HR в 2021, живёт только здесь
-			$rsTotal = $DB->Query(
-				"SELECT COUNT(*) CNT, COUNT(DISTINCT VACANCY_ID) VAC FROM " . LEGACY_RESPONSE_TABLE
-				. " WHERE CREATED >= DATE_SUB(" . $DB->GetNowFunction() . ", INTERVAL 7 DAY) AND STATUS <> 'SPAM'",
-				false,
-				"File: " . __FILE__ . "<br>Line: " . __LINE__
-			);
-			if ($rsTotal && ($arTotal = $rsTotal->Fetch()) && intval($arTotal["CNT"]) > 0):
+			// сводка по откликам за неделю — через шов StatService
+			$weekSummary = legacy_get_week_summary();
+			if (intval($weekSummary["count"]) > 0):
 			?>
 				<div class="lv-box lv-box-muted">
-					<?= str_replace(array("#N#", "#V#"), array(intval($arTotal["CNT"]), intval($arTotal["VAC"])), GetMessage("LV_WEEK_SUMMARY")) ?>
+					<?= str_replace(array("#N#", "#V#"), array(intval($weekSummary["count"]), intval($weekSummary["vacancies"])), GetMessage("LV_WEEK_SUMMARY")) ?>
 				</div>
 			<? endif ?>
 		</aside>

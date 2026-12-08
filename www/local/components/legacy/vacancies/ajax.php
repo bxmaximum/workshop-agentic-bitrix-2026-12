@@ -131,23 +131,24 @@ switch ($action) {
 		$ip = isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : "";
 		$userId = $USER->IsAuthorized() ? intval($USER->GetID()) : 0;
 
-		$sql = "INSERT INTO " . LEGACY_RESPONSE_TABLE . " (VACANCY_ID, USER_ID, NAME, EMAIL, PHONE, MESSAGE, IP, STATUS, CREATED) VALUES ("
-			. intval($arVacancy["ID"]) . ", "
-			. $userId . ", "
-			. "'" . $DB->ForSql($name) . "', "
-			. "'" . $DB->ForSql($email) . "', "
-			. "'" . $DB->ForSql($phone) . "', "
-			. "'" . $DB->ForSql($message) . "', "
-			. "'" . $DB->ForSql($ip, 45) . "', "
-			. "'NEW', "
-			. $DB->GetNowFunction()
-			. ")";
-		$rsInsert = $DB->Query($sql, true, "File: " . __FILE__ . "<br>Line: " . __LINE__);
-		if (!$rsInsert) {
+		\Bitrix\Main\Loader::requireModule("ws.vacancies");
+		$responseService = \Bitrix\Main\DI\ServiceLocator::getInstance()
+			->get(\Ws\Vacancies\Public\Service\ResponseService::class);
+		$createResult = $responseService->create(new \Ws\Vacancies\Public\Dto\VacancyResponseInputDto(
+			vacancyId: intval($arVacancy["ID"]),
+			userId: $userId,
+			name: $name,
+			email: $email,
+			phone: $phone,
+			message: $message,
+			ip: $ip,
+		));
+		if (!$createResult->isSuccess()) {
 			$result["error"] = "Не удалось сохранить отклик";
 			legacy_log("ajax response insert failed", array("vacancy" => $vacancyId, "email" => $email));
 			break;
 		}
+		$responseId = intval($createResult->getData()["ID"] ?? 0);
 
 		$_SESSION["LEGACY_LAST_RESPONSE"] = time();
 
@@ -160,7 +161,7 @@ switch ($action) {
 			"PHONE" => $phone,
 			"MESSAGE" => $message,
 			"EMAIL_TO" => "",
-			"RESPONSE_ID" => intval($DB->LastID()),
+			"RESPONSE_ID" => $responseId,
 		));
 
 		$result["success"] = true;

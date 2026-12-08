@@ -1,12 +1,12 @@
 # Состояние: ws.vacancies (рефакторинг «баг-в-баг»)
 
-Стадия: спека и план утверждены, следующий шаг — шаг 1 (таблеты и сервисы вместо сырого SQL).
+Стадия: шаг 1 выполнен (`cp-06`), следующий — шаг 2 (ORM инфоблока `ElementVacancyTable` и снятие N+1).
 Стенд: `agentic-12-26.bitrix`, Bitrix Business, main `26.1100.0`, PHP `8.5`, MySQL `8.4`. Дата: 2026-12-08.
 
 ## Проверено
-- Шаг 0 (`cp-04`): `docs/legacy/vacancies.md` снят через `pest --agent` без чтения кода; `e2e/tests/Browser/VacanciesTest.php` — 68 тестов (+ `SmokeTest.php` = 69 passed, 0 правок в `www/`).
-- Разведка субагентами (`cp-05`): `docs/legacy/map.md` (8 мест `$DB->Query`, все 18 багов сведены с `vacancies.md`).
-- Спека `01-spec.md`, план `02-plan.md`, задачи `03-tasks.md` и реестр багов `docs/bugfix_plan.md` утверждены.
+- Шаг 0 (`cp-04`): 69/69 браузерных тестов Pest зелёные.
+- Разведка и спека (`cp-05`): `docs/legacy/map.md`, `docs/flow/ws-vacancies/*`, `docs/bugfix_plan.md`.
+- Шаг 1 (`cp-06`): модуль `ws.vacancies` установлен (`install/index.php` таблицы не создаёт и не удаляет), `LegacyVacancyStatTable` и `LegacyVacancyResponseTable` сгенерированы `make:tablet --namespace='Ws\Vacancies\Internals\Model'`, `StatService` и `ResponseService` в `lib/Public/Service/`, все 8 `$DB->Query` заменены через шов `legacy_*`, `grep '\$DB->Query\|ForSql\|LastID' www/local` пуст, 69/69 Pest зелёные, `git diff cp-04 -- e2e/tests/` пуст.
 
 ## Дальше
-Шаг 1: `make:module ws.vacancies`, `make:tablet` для `legacy_vacancy_stat` и `legacy_vacancy_response` (`--namespace='Ws\Vacancies\Internals\Model'`), репозитории и `StatService`/`ResponseService`, замена всех 8 `$DB->Query` через шов `legacy_*`.
+Шаг 2: `VacancyRepository` + `VacancyService` поверх `ElementVacancyTable` (`API_CODE = Vacancy`), пакетные теги/просмотры/отклики, сохранение формы и экранирования `$arResult`, сохранение багов №1, №3, №8, №9, №14. Шаг 1 не переделывать.

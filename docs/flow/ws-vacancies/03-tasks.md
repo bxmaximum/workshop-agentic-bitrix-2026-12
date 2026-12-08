@@ -8,12 +8,12 @@
 - [x] 0.5 Утвердить `01-spec.md`, `02-plan.md`, `03-tasks.md` и `docs/bugfix_plan.md`
 
 ## Шаг 1 · Данные: таблеты и сервисы вместо сырого SQL
-- [ ] 1.1 `cd www && php bitrix/bitrix.php make:module ws.vacancies -n` (установщик без создания/удаления таблиц)
-- [ ] 1.2 `make:tablet legacy_vacancy_stat` и `legacy_vacancy_response` с `--namespace='Ws\Vacancies\Internals\Model'`
-- [ ] 1.3 `VacancyStatRepository`, `VacancyResponseRepository` (`lib/Internals/Repository/`)
-- [ ] 1.4 `make:service Stat` и `make:service Response` (`lib/Public/Service/`); сохранить баг №2 (SPAM в недельном счётчике)
-- [ ] 1.5 Заменить все 8 `$DB->Query` в `legacy_helpers.php`, `component.php`, `ajax.php`, `template.php`, сохранив сигнатуры `legacy_*`
-- [ ] 1.6 Проверка: `./vendor/bin/pest` (69/69), `git diff cp-04 -- e2e/tests/` пуст, `grep '\$DB->Query\|ForSql\|LastID' www/local` пуст
+- [x] 1.1 `cd www && php bitrix/bitrix.php make:module ws.vacancies -n` (установщик без создания/удаления таблиц)
+- [x] 1.2 `make:tablet legacy_vacancy_stat` и `legacy_vacancy_response` с `--namespace='Ws\Vacancies\Internals\Model'`
+- [x] 1.3 `VacancyStatRepository`, `VacancyResponseRepository` (`lib/Internals/Repository/`)
+- [x] 1.4 `make:service Stat` и `make:service Response` (`lib/Public/Service/`); сохранить баг №2 (SPAM в недельном счётчике)
+- [x] 1.5 Заменить все 8 `$DB->Query` в `legacy_helpers.php`, `component.php`, `ajax.php`, `template.php`, сохранив сигнатуры `legacy_*`
+- [x] 1.6 Проверка: `./vendor/bin/pest` (69/69), `git diff cp-04 -- e2e/tests/` пуст, `grep '\$DB->Query\|ForSql\|LastID' www/local` пуст
 
 <!-- смена харнесса -->
 
