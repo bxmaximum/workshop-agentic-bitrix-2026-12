@@ -2,33 +2,31 @@
 if (!defined("B_PROLOG_INCLUDED") || B_PROLOG_INCLUDED !== true) die();
 
 /**
- * Компонент раздела "Вакансии".
- *
- * Список с фильтром и постраничкой, детальная страница, форма отклика,
- * популярные вакансии по просмотрам, избранное в сессии.
- *
- * 2017 — первая версия (Д.)
- * 2018 — отключён кеш: не сбрасывался после отклика, HR видели старые счётчики
- * 2019 — форма отклика переехала из шаблона сюда, sessid отключён (мобильное приложение)
- * 2020 — "популярные" и статистика просмотров в своей таблице
- * 2022 — сортировка по просмотрам, избранное
+ * Компонент раздела "Вакансии" (шаг 2 рефакторинга: выборки через VacancyService / ORM инфоблока).
  *
  * @var CBitrixComponent $this
  * @var array $arParams
  * @var array $arResult
  * @var CMain $APPLICATION
  * @var CUser $USER
- * @var CDatabase $DB
  */
 
-global $APPLICATION, $USER, $DB;
+global $APPLICATION, $USER;
 
 require_once($_SERVER["DOCUMENT_ROOT"] . "/local/php_interface/include/legacy_helpers.php");
 
-if (!CModule::IncludeModule("iblock")) {
+if (!\Bitrix\Main\Loader::includeModule("iblock") || !\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
 	ShowError(GetMessage("LEGACY_VACANCIES_ERR_NO_MODULE"));
 	return;
 }
+
+$locator = \Bitrix\Main\DI\ServiceLocator::getInstance();
+/** @var \Ws\Vacancies\Public\Service\VacancyService $vacancyService */
+$vacancyService = $locator->get(\Ws\Vacancies\Public\Service\VacancyService::class);
+/** @var \Ws\Vacancies\Public\Service\StatService $statService */
+$statService = $locator->get(\Ws\Vacancies\Public\Service\StatService::class);
+/** @var \Ws\Vacancies\Public\Service\ResponseService $responseService */
+$responseService = $locator->get(\Ws\Vacancies\Public\Service\ResponseService::class);
 
 // ------------------------------------------------------------------
 // Параметры
@@ -36,7 +34,7 @@ if (!CModule::IncludeModule("iblock")) {
 
 $arParams["IBLOCK_ID"] = isset($arParams["IBLOCK_ID"]) ? intval($arParams["IBLOCK_ID"]) : 0;
 if ($arParams["IBLOCK_ID"] <= 0) {
-	$arParams["IBLOCK_ID"] = legacy_get_iblock_id();
+	$arParams["IBLOCK_ID"] = $vacancyService->getIblockId();
 }
 if ($arParams["IBLOCK_ID"] <= 0) {
 	ShowError(GetMessage("LEGACY_VACANCIES_ERR_NO_IBLOCK"));
@@ -88,12 +86,61 @@ $arParams["FORM_EMAIL_TO"] = isset($arParams["FORM_EMAIL_TO"]) ? trim($arParams[
 $IBLOCK_ID = $arParams["IBLOCK_ID"];
 $BASE_URL = $arParams["BASE_URL"];
 
-// Кеш компонента выключен с 2018 года: после отклика счётчики не обновлялись.
-// if ($this->StartResultCache($arParams["CACHE_TIME"], array($USER->GetGroups(), $_REQUEST)))
-// {
-//     ...
-//     $this->IncludeComponentTemplate();
-// }
+// Одна функция сборки $arItem (вместо трёх копий) с сохранением контракта экранирования GetFields()
+$buildItemArray = static function (
+	\Ws\Vacancies\Public\Dto\VacancyDto $dto,
+	array $sections,
+	string $baseUrl,
+	bool $escapeTagsForList,
+): array {
+	$sectionName = "";
+	$sectionUrl = "";
+	if ($dto->sectionId > 0 && isset($sections[$dto->sectionId])) {
+		$sectionName = $sections[$dto->sectionId]["NAME"];
+		$sectionUrl = $sections[$dto->sectionId]["URL"];
+	} elseif ($dto->sectionName !== "") {
+		$sectionName = htmlspecialcharsEx($dto->sectionName);
+	}
+
+	$tags = [];
+	foreach ($dto->tags as $tag) {
+		$tags[] = $escapeTagsForList ? htmlspecialcharsEx($tag) : $tag;
+	}
+
+	return [
+		"ID" => $dto->id,
+		"IBLOCK_ID" => $dto->iblockId,
+		"NAME" => htmlspecialcharsEx($dto->name),
+		"~NAME" => $dto->name,
+		"CODE" => htmlspecialcharsEx($dto->code),
+		"~CODE" => $dto->code,
+		"IBLOCK_SECTION_ID" => $dto->sectionId,
+		"PREVIEW_TEXT" => htmlspecialcharsEx($dto->previewText),
+		"~PREVIEW_TEXT" => $dto->previewText,
+		"PREVIEW_TEXT_TYPE" => $dto->previewTextType,
+		"DETAIL_TEXT" => htmlspecialcharsEx($dto->detailText),
+		"~DETAIL_TEXT" => $dto->detailText,
+		"DETAIL_TEXT_TYPE" => $dto->detailTextType,
+		"ACTIVE_FROM" => $dto->activeFrom,
+		"URL" => legacy_vacancy_url(["ID" => $dto->id, "CODE" => $dto->code], $baseUrl),
+		"DATE_TEXT" => legacy_days_ago($dto->activeFrom),
+		"DATE_FORMATTED" => strlen($dto->activeFrom) > 0 ? FormatDate("d.m.Y", MakeTimeStamp($dto->activeFrom)) : "",
+		"CITY" => htmlspecialcharsEx($dto->city),
+		"CITY_ID" => $dto->cityId,
+		"EXPERIENCE" => htmlspecialcharsEx($dto->experience),
+		"SALARY_FROM" => $dto->salaryFrom,
+		"SALARY_TO" => $dto->salaryTo,
+		"SALARY_TEXT" => legacy_format_salary($dto->salaryFrom, $dto->salaryTo),
+		"HOT" => $dto->hot,
+		"CONTACT_EMAIL" => htmlspecialcharsEx($dto->contactEmail),
+		"TAGS" => $tags,
+		"SECTION_NAME" => $sectionName,
+		"SECTION_URL" => $sectionUrl,
+		"IS_FAVORITE" => legacy_is_favorite($dto->id),
+		"VIEWS" => $dto->views,
+		"RESPONSES" => $dto->responseCount,
+	];
+};
 
 $arResult = array(
 	"MODE" => "list",
@@ -113,20 +160,14 @@ $arResult = array(
 	"ERROR" => "",
 );
 
-$arSelect = array(
-	"ID", "IBLOCK_ID", "NAME", "CODE", "IBLOCK_SECTION_ID", "PREVIEW_TEXT", "PREVIEW_TEXT_TYPE",
-	"DETAIL_TEXT", "DETAIL_TEXT_TYPE", "ACTIVE_FROM", "DATE_CREATE", "TIMESTAMP_X", "PREVIEW_PICTURE", "DETAIL_PICTURE", "SORT",
-);
-
 // ------------------------------------------------------------------
-// Разбираем запрос
+// Разбираем запрос (перевод на $this->request — шаг 3)
 // ------------------------------------------------------------------
 
 $ELEMENT_ID = isset($_REQUEST["ID"]) ? intval($_REQUEST["ID"]) : 0;
 $ELEMENT_CODE = isset($_REQUEST["CODE"]) ? trim((string)$_REQUEST["CODE"]) : "";
 $ELEMENT_CODE = preg_replace("/[^a-z0-9\-_]/i", "", $ELEMENT_CODE);
 
-// старые ссылки вида /vacancies/?vacancy=123 из рассылок 2018 года
 if ($ELEMENT_ID <= 0 && isset($_REQUEST["vacancy"])) {
 	$ELEMENT_ID = intval($_REQUEST["vacancy"]);
 }
@@ -151,30 +192,20 @@ if ($arFilterCurrent["page"] <= 0) {
 $arResult["FILTER"] = $arFilterCurrent;
 
 // ------------------------------------------------------------------
-// Справочники для фильтра (нужны и в списке, и на детальной — там для "похожих" и хлебных крошек)
+// Справочники для фильтра (ORM через VacancyService)
 // ------------------------------------------------------------------
 
-$arResult["CITIES"] = legacy_get_city_list($IBLOCK_ID);
-$arResult["EXPERIENCE"] = array();
-$arExpEnum = legacy_get_enum_list($IBLOCK_ID, "EXPERIENCE");
-foreach ($arExpEnum as $id => $arEnum) {
-	$arResult["EXPERIENCE"][$id] = $arEnum["VALUE"];
-}
+$arResult["CITIES"] = $vacancyService->getCities($IBLOCK_ID);
+$arResult["EXPERIENCE"] = $vacancyService->getExperienceList($IBLOCK_ID);
 
-$rsSections = CIBlockSection::GetList(
-	array("SORT" => "ASC", "NAME" => "ASC"),
-	array("IBLOCK_ID" => $IBLOCK_ID, "ACTIVE" => "Y", "GLOBAL_ACTIVE" => "Y", "CNT_ACTIVE" => "Y"),
-	true,
-	array("ID", "NAME", "CODE", "SORT", "DEPTH_LEVEL")
-);
-while ($arSection = $rsSections->GetNext()) {
-	$arResult["SECTIONS"][$arSection["ID"]] = array(
-		"ID" => $arSection["ID"],
-		"NAME" => $arSection["NAME"],
-		"CODE" => $arSection["CODE"],
-		"COUNT" => intval($arSection["ELEMENT_CNT"]),
-		"URL" => legacy_build_url($BASE_URL, array(), array("section" => $arSection["ID"])),
-		"SELECTED" => ($arFilterCurrent["section"] == $arSection["ID"]),
+foreach ($vacancyService->getSectionsWithCounts($IBLOCK_ID) as $sectionDto) {
+	$arResult["SECTIONS"][$sectionDto->id] = array(
+		"ID" => $sectionDto->id,
+		"NAME" => htmlspecialcharsEx($sectionDto->name),
+		"CODE" => htmlspecialcharsEx($sectionDto->code),
+		"COUNT" => $sectionDto->count,
+		"URL" => legacy_build_url($BASE_URL, array(), array("section" => $sectionDto->id)),
+		"SELECTED" => ($arFilterCurrent["section"] == $sectionDto->id),
 	);
 }
 
@@ -186,21 +217,12 @@ if ($ELEMENT_ID > 0 || strlen($ELEMENT_CODE) > 0) {
 
 	$arResult["MODE"] = "detail";
 
-	$arFilter = array(
-		"IBLOCK_ID" => $IBLOCK_ID,
-		"ACTIVE" => "Y",
-		"ACTIVE_DATE" => "Y",
-	);
-	if ($ELEMENT_ID > 0) {
-		$arFilter["ID"] = $ELEMENT_ID;
-	} else {
-		$arFilter["=CODE"] = $ELEMENT_CODE;
-	}
+	// Баг №5 сохраняем: приоритет ID над CODE
+	$vacancyDto = $ELEMENT_ID > 0
+		? $vacancyService->findActive(id: $ELEMENT_ID)
+		: $vacancyService->findActive(code: $ELEMENT_CODE);
 
-	$rsElement = CIBlockElement::GetList(array(), $arFilter, false, false, $arSelect);
-	$obElement = $rsElement->GetNextElement();
-
-	if (!$obElement) {
+	if (!$vacancyDto) {
 		$arResult["MODE"] = "404";
 		$arResult["ERROR"] = GetMessage("LEGACY_VACANCIES_ERR_NOT_FOUND");
 		$APPLICATION->SetTitle(GetMessage("LEGACY_VACANCIES_ERR_NOT_FOUND"));
@@ -210,51 +232,10 @@ if ($ELEMENT_ID > 0 || strlen($ELEMENT_CODE) > 0) {
 		return;
 	}
 
-	$arItem = $obElement->GetFields();
-	$arItem["PROPERTIES"] = $obElement->GetProperties();
-
-	// --- разбираем свойства так же, как в списке (копия кода из списка, см. ниже; не трогать — синхронно правится руками) ---
-
-	$arItem["URL"] = legacy_vacancy_url($arItem, $BASE_URL);
-	$arItem["DATE_TEXT"] = legacy_days_ago($arItem["ACTIVE_FROM"]);
-	$arItem["DATE_FORMATTED"] = strlen((string)$arItem["ACTIVE_FROM"]) > 0 ? FormatDate("d.m.Y", MakeTimeStamp($arItem["ACTIVE_FROM"])) : "";
-	$arItem["CITY"] = isset($arItem["PROPERTIES"]["CITY"]["VALUE"]) ? $arItem["PROPERTIES"]["CITY"]["VALUE"] : "";
-	$arItem["CITY_ID"] = isset($arItem["PROPERTIES"]["CITY"]["VALUE_ENUM_ID"]) ? intval($arItem["PROPERTIES"]["CITY"]["VALUE_ENUM_ID"]) : 0;
-	$arItem["EXPERIENCE"] = isset($arItem["PROPERTIES"]["EXPERIENCE"]["VALUE"]) ? $arItem["PROPERTIES"]["EXPERIENCE"]["VALUE"] : "";
-	$arItem["SALARY_FROM"] = isset($arItem["PROPERTIES"]["SALARY_FROM"]["VALUE"]) ? intval($arItem["PROPERTIES"]["SALARY_FROM"]["VALUE"]) : 0;
-	$arItem["SALARY_TO"] = isset($arItem["PROPERTIES"]["SALARY_TO"]["VALUE"]) ? intval($arItem["PROPERTIES"]["SALARY_TO"]["VALUE"]) : 0;
-	$arItem["SALARY_TEXT"] = legacy_format_salary($arItem["SALARY_FROM"], $arItem["SALARY_TO"]);
-	$arItem["HOT"] = (isset($arItem["PROPERTIES"]["HOT"]["VALUE"]) && strlen($arItem["PROPERTIES"]["HOT"]["VALUE"]) > 0);
-	$arItem["CONTACT_EMAIL"] = isset($arItem["PROPERTIES"]["CONTACT_EMAIL"]["VALUE"]) ? $arItem["PROPERTIES"]["CONTACT_EMAIL"]["VALUE"] : "";
-	$arItem["TAGS"] = array();
-	if (isset($arItem["PROPERTIES"]["TAGS"]["VALUE"]) && is_array($arItem["PROPERTIES"]["TAGS"]["VALUE"])) {
-		foreach ($arItem["PROPERTIES"]["TAGS"]["VALUE"] as $tag) {
-			$tag = trim($tag);
-			if (strlen($tag) > 0) {
-				$arItem["TAGS"][] = $tag;
-			}
-		}
-	}
-	$arItem["SECTION_NAME"] = "";
-	$arItem["SECTION_URL"] = "";
-	if ($arItem["IBLOCK_SECTION_ID"] > 0 && isset($arResult["SECTIONS"][$arItem["IBLOCK_SECTION_ID"]])) {
-		$arItem["SECTION_NAME"] = $arResult["SECTIONS"][$arItem["IBLOCK_SECTION_ID"]]["NAME"];
-		$arItem["SECTION_URL"] = $arResult["SECTIONS"][$arItem["IBLOCK_SECTION_ID"]]["URL"];
-	} elseif ($arItem["IBLOCK_SECTION_ID"] > 0) {
-		// раздел неактивный — всё равно покажем название
-		$rsSec = CIBlockSection::GetByID($arItem["IBLOCK_SECTION_ID"]);
-		if ($arSec = $rsSec->GetNext()) {
-			$arItem["SECTION_NAME"] = $arSec["NAME"];
-		}
-	}
-	$arItem["IS_FAVORITE"] = legacy_is_favorite($arItem["ID"]);
+	$arItem = $buildItemArray($vacancyDto, $arResult["SECTIONS"], $BASE_URL, false);
 
 	// --- форма отклика ---
-
 	if ($arParams["SHOW_FORM"] == "Y" && $_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["legacy_respond"])) {
-
-		// TODO: вернуть check_bitrix_sessid() — отключено в 2019, ломало отклики из мобильного приложения
-
 		$name = isset($_POST["name"]) ? legacy_clean($_POST["name"], 100) : "";
 		$email = isset($_POST["email"]) ? legacy_clean($_POST["email"], 100) : "";
 		$phone = isset($_POST["phone"]) ? legacy_clean($_POST["phone"], 30) : "";
@@ -292,9 +273,6 @@ if ($ELEMENT_ID > 0 || strlen($ELEMENT_CODE) > 0) {
 			$ip = isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : "";
 			$userId = $USER->IsAuthorized() ? intval($USER->GetID()) : 0;
 
-			\Bitrix\Main\Loader::requireModule("ws.vacancies");
-			$responseService = \Bitrix\Main\DI\ServiceLocator::getInstance()
-				->get(\Ws\Vacancies\Public\Service\ResponseService::class);
 			$createResult = $responseService->create(new \Ws\Vacancies\Public\Dto\VacancyResponseInputDto(
 				vacancyId: intval($arItem["ID"]),
 				userId: $userId,
@@ -311,7 +289,6 @@ if ($ELEMENT_ID > 0 || strlen($ELEMENT_CODE) > 0) {
 				$responseId = intval($createResult->getData()["ID"] ?? 0);
 				$_SESSION["LEGACY_LAST_RESPONSE"] = time();
 
-				// письмо HR. Событие может быть не заведено на сайте — тогда просто пишем в лог.
 				$arEventFields = array(
 					"VACANCY_ID" => $arItem["ID"],
 					"VACANCY_NAME" => $arItem["~NAME"],
@@ -339,72 +316,13 @@ if ($ELEMENT_ID > 0 || strlen($ELEMENT_CODE) > 0) {
 		$arResult["FORM"]["SENT"] = true;
 	}
 
-	// --- просмотры: считаем только GET, чтобы F5 после отправки не накручивал ---
 	if ($_SERVER["REQUEST_METHOD"] != "POST") {
-		legacy_register_view($arItem["ID"]);
+		$statService->registerView($vacancyDto->id);
 	}
-	$arItem["VIEWS"] = legacy_get_views($arItem["ID"]);
+	$arItem["VIEWS"] = $statService->getViews($vacancyDto->id);
 
-	// --- похожие: тот же раздел, кроме текущей ---
-	if ($arItem["IBLOCK_SECTION_ID"] > 0) {
-		$rsRelated = CIBlockElement::GetList(
-			array("ACTIVE_FROM" => "DESC", "ID" => "DESC"),
-			array(
-				"IBLOCK_ID" => $IBLOCK_ID,
-				"ACTIVE" => "Y",
-				"ACTIVE_DATE" => "Y",
-				"SECTION_ID" => $arItem["IBLOCK_SECTION_ID"],
-				"!ID" => $arItem["ID"],
-			),
-			false,
-			array("nTopCount" => $arParams["RELATED_COUNT"]),
-			$arSelect
-		);
-		while ($obRelated = $rsRelated->GetNextElement()) {
-			$arRelated = $obRelated->GetFields();
-			$arRelated["PROPERTIES"] = $obRelated->GetProperties();
-			$arRelated["URL"] = legacy_vacancy_url($arRelated, $BASE_URL);
-			$arRelated["CITY"] = isset($arRelated["PROPERTIES"]["CITY"]["VALUE"]) ? $arRelated["PROPERTIES"]["CITY"]["VALUE"] : "";
-			$arRelated["SALARY_TEXT"] = legacy_format_salary(
-				isset($arRelated["PROPERTIES"]["SALARY_FROM"]["VALUE"]) ? $arRelated["PROPERTIES"]["SALARY_FROM"]["VALUE"] : 0,
-				isset($arRelated["PROPERTIES"]["SALARY_TO"]["VALUE"]) ? $arRelated["PROPERTIES"]["SALARY_TO"]["VALUE"] : 0
-			);
-			$arRelated["VIEWS"] = legacy_get_views($arRelated["ID"]);
-			$arResult["RELATED"][] = $arRelated;
-		}
-	}
-
-	// если похожих в разделе мало — добираем из того же города
-	if (count($arResult["RELATED"]) < $arParams["RELATED_COUNT"] && $arItem["CITY_ID"] > 0) {
-		$arExclude = array($arItem["ID"]);
-		foreach ($arResult["RELATED"] as $arRelated) {
-			$arExclude[] = $arRelated["ID"];
-		}
-		$rsRelated = CIBlockElement::GetList(
-			array("ACTIVE_FROM" => "DESC", "ID" => "DESC"),
-			array(
-				"IBLOCK_ID" => $IBLOCK_ID,
-				"ACTIVE" => "Y",
-				"ACTIVE_DATE" => "Y",
-				"PROPERTY_CITY" => $arItem["CITY_ID"],
-				"!ID" => $arExclude,
-			),
-			false,
-			array("nTopCount" => $arParams["RELATED_COUNT"] - count($arResult["RELATED"])),
-			$arSelect
-		);
-		while ($obRelated = $rsRelated->GetNextElement()) {
-			$arRelated = $obRelated->GetFields();
-			$arRelated["PROPERTIES"] = $obRelated->GetProperties();
-			$arRelated["URL"] = legacy_vacancy_url($arRelated, $BASE_URL);
-			$arRelated["CITY"] = isset($arRelated["PROPERTIES"]["CITY"]["VALUE"]) ? $arRelated["PROPERTIES"]["CITY"]["VALUE"] : "";
-			$arRelated["SALARY_TEXT"] = legacy_format_salary(
-				isset($arRelated["PROPERTIES"]["SALARY_FROM"]["VALUE"]) ? $arRelated["PROPERTIES"]["SALARY_FROM"]["VALUE"] : 0,
-				isset($arRelated["PROPERTIES"]["SALARY_TO"]["VALUE"]) ? $arRelated["PROPERTIES"]["SALARY_TO"]["VALUE"] : 0
-			);
-			$arRelated["VIEWS"] = legacy_get_views($arRelated["ID"]);
-			$arResult["RELATED"][] = $arRelated;
-		}
+	foreach ($vacancyService->getRelated($vacancyDto, $arParams["RELATED_COUNT"]) as $relatedDto) {
+		$arResult["RELATED"][] = $buildItemArray($relatedDto, $arResult["SECTIONS"], $BASE_URL, false);
 	}
 
 	$arResult["ITEM"] = $arItem;
@@ -416,25 +334,9 @@ if ($ELEMENT_ID > 0 || strlen($ELEMENT_CODE) > 0) {
 	}
 	$APPLICATION->AddChainItem($arItem["NAME"]);
 
-	// популярные показываем и на детальной
 	if ($arParams["SHOW_POPULAR"] == "Y") {
-		$arPopularIds = legacy_get_popular_ids($arParams["POPULAR_COUNT"] + 1);
-		foreach ($arPopularIds as $popularId => $views) {
-			if ($popularId == $arItem["ID"]) {
-				continue;
-			}
-			if (count($arResult["POPULAR"]) >= $arParams["POPULAR_COUNT"]) {
-				break;
-			}
-			$rsPopular = CIBlockElement::GetByID($popularId);
-			if ($arPopular = $rsPopular->GetNext()) {
-				if ($arPopular["ACTIVE"] != "Y" || $arPopular["IBLOCK_ID"] != $IBLOCK_ID) {
-					continue;
-				}
-				$arPopular["URL"] = legacy_vacancy_url($arPopular, $BASE_URL);
-				$arPopular["VIEWS"] = $views;
-				$arResult["POPULAR"][] = $arPopular;
-			}
+		foreach ($vacancyService->getPopular($arParams["POPULAR_COUNT"], $vacancyDto->id) as $popularDto) {
+			$arResult["POPULAR"][] = $buildItemArray($popularDto, $arResult["SECTIONS"], $BASE_URL, false);
 		}
 	}
 
@@ -443,143 +345,30 @@ if ($ELEMENT_ID > 0 || strlen($ELEMENT_CODE) > 0) {
 }
 
 // ==================================================================
-// СПИСОК
+// СПИСОК (через VacancyService поверх ElementVacancyTable, без N+1)
 // ==================================================================
 
-$arFilter = array(
-	"IBLOCK_ID" => $IBLOCK_ID,
-	"ACTIVE" => "Y",
-	"ACTIVE_DATE" => "Y",
-);
+$listDto = $vacancyService->getList(new \Ws\Vacancies\Public\Dto\VacancyFilterDto(
+	city: $arFilterCurrent["city"],
+	section: $arFilterCurrent["section"],
+	exp: $arFilterCurrent["exp"],
+	salary: $arFilterCurrent["salary"],
+	q: $arFilterCurrent["q"],
+	hot: $arFilterCurrent["hot"] === "Y",
+	fav: $arFilterCurrent["fav"] === "Y",
+	favoriteIds: array_map("intval", $arResult["FAVORITES"]),
+	sort: $arFilterCurrent["sort"],
+	page: $arFilterCurrent["page"],
+	pageSize: $arParams["PAGE_SIZE"],
+));
 
-if ($arFilterCurrent["city"] > 0) {
-	$arFilter["PROPERTY_CITY"] = $arFilterCurrent["city"];
-}
-if ($arFilterCurrent["section"] > 0) {
-	$arFilter["SECTION_ID"] = $arFilterCurrent["section"];
-	$arFilter["INCLUDE_SUBSECTIONS"] = "Y";
-}
-if ($arFilterCurrent["exp"] > 0) {
-	$arFilter["PROPERTY_EXPERIENCE"] = $arFilterCurrent["exp"];
-}
-if ($arFilterCurrent["salary"] > 0) {
-	$arFilter[">=PROPERTY_SALARY_FROM"] = $arFilterCurrent["salary"];
-}
-if ($arFilterCurrent["hot"] == "Y") {
-	$arFilter["!PROPERTY_HOT"] = false;
-}
-if ($arFilterCurrent["fav"] == "Y") {
-	$arFav = legacy_get_favorites();
-	if (empty($arFav)) {
-		$arFav = array(0);
-	}
-	$arFilter["ID"] = $arFav;
-}
-if (strlen($arFilterCurrent["q"]) > 0) {
-	$q = $arFilterCurrent["q"];
-	$arFilter[] = array(
-		"LOGIC" => "OR",
-		array("%NAME" => $q),
-		array("%PREVIEW_TEXT" => $q),
-		array("%PROPERTY_TAGS" => $q),
-	);
+foreach ($listDto->items as $itemDto) {
+	$arResult["ITEMS"][] = $buildItemArray($itemDto, $arResult["SECTIONS"], $BASE_URL, true);
 }
 
-$bSortByViews = false;
-switch ($arFilterCurrent["sort"]) {
-	case "salary":
-		$arSort = array("PROPERTY_SALARY_FROM" => "DESC,NULLS", "ID" => "DESC");
-		break;
-	case "name":
-		$arSort = array("NAME" => "ASC", "ID" => "DESC");
-		break;
-	case "views":
-		// сортировка по просмотрам делается в PHP после выборки (таблица статистики не в инфоблоке)
-		$arSort = array("ACTIVE_FROM" => "DESC", "ID" => "DESC");
-		$bSortByViews = true;
-		break;
-	case "date":
-	default:
-		$arSort = array("ACTIVE_FROM" => "DESC", "ID" => "DESC");
-		break;
-}
-
-// общее количество для постранички
-$iTotal = intval(CIBlockElement::GetList(array(), $arFilter, array()));
-$iPages = $iTotal > 0 ? intval(ceil($iTotal / $arParams["PAGE_SIZE"])) : 1;
-$iPage = $arFilterCurrent["page"];
-if ($iPage > $iPages) {
-	$iPage = $iPages;
-}
-
-$rsItems = CIBlockElement::GetList(
-	$arSort,
-	$arFilter,
-	false,
-	array("nPageSize" => $arParams["PAGE_SIZE"], "iNumPage" => $iPage, "bShowAll" => false),
-	$arSelect
-);
-
-$arSectionNamesCache = array();
-
-while ($obItem = $rsItems->GetNextElement()) {
-	$arItem = $obItem->GetFields();
-	$arItem["PROPERTIES"] = $obItem->GetProperties();
-
-	$arItem["URL"] = legacy_vacancy_url($arItem, $BASE_URL);
-	$arItem["DATE_TEXT"] = legacy_days_ago($arItem["ACTIVE_FROM"]);
-	$arItem["DATE_FORMATTED"] = strlen((string)$arItem["ACTIVE_FROM"]) > 0 ? FormatDate("d.m.Y", MakeTimeStamp($arItem["ACTIVE_FROM"])) : "";
-	$arItem["CITY"] = isset($arItem["PROPERTIES"]["CITY"]["VALUE"]) ? $arItem["PROPERTIES"]["CITY"]["VALUE"] : "";
-	$arItem["CITY_ID"] = isset($arItem["PROPERTIES"]["CITY"]["VALUE_ENUM_ID"]) ? intval($arItem["PROPERTIES"]["CITY"]["VALUE_ENUM_ID"]) : 0;
-	$arItem["EXPERIENCE"] = isset($arItem["PROPERTIES"]["EXPERIENCE"]["VALUE"]) ? $arItem["PROPERTIES"]["EXPERIENCE"]["VALUE"] : "";
-	$arItem["SALARY_FROM"] = isset($arItem["PROPERTIES"]["SALARY_FROM"]["VALUE"]) ? intval($arItem["PROPERTIES"]["SALARY_FROM"]["VALUE"]) : 0;
-	$arItem["SALARY_TO"] = isset($arItem["PROPERTIES"]["SALARY_TO"]["VALUE"]) ? intval($arItem["PROPERTIES"]["SALARY_TO"]["VALUE"]) : 0;
-	$arItem["SALARY_TEXT"] = legacy_format_salary($arItem["SALARY_FROM"], $arItem["SALARY_TO"]);
-	$arItem["HOT"] = (isset($arItem["PROPERTIES"]["HOT"]["VALUE"]) && strlen($arItem["PROPERTIES"]["HOT"]["VALUE"]) > 0);
-	$arItem["IS_FAVORITE"] = legacy_is_favorite($arItem["ID"]);
-
-	// теги отдельным запросом — так было до того, как GetProperties начали вызывать, и так осталось
-	$arItem["TAGS"] = array();
-	$rsTags = CIBlockElement::GetProperty($IBLOCK_ID, $arItem["ID"], "sort", "asc", array("CODE" => "TAGS"));
-	while ($arTag = $rsTags->Fetch()) {
-		$tag = trim((string)$arTag["VALUE"]);
-		if (strlen($tag) > 0) {
-			$arItem["TAGS"][] = htmlspecialcharsEx($tag);
-		}
-	}
-
-	// название раздела — по одному запросу на элемент, с "кешем" на время запроса
-	$arItem["SECTION_NAME"] = "";
-	$arItem["SECTION_URL"] = "";
-	if ($arItem["IBLOCK_SECTION_ID"] > 0) {
-		if (!isset($arSectionNamesCache[$arItem["IBLOCK_SECTION_ID"]])) {
-			$rsSec = CIBlockSection::GetByID($arItem["IBLOCK_SECTION_ID"]);
-			if ($arSec = $rsSec->GetNext()) {
-				$arSectionNamesCache[$arItem["IBLOCK_SECTION_ID"]] = $arSec["NAME"];
-			} else {
-				$arSectionNamesCache[$arItem["IBLOCK_SECTION_ID"]] = "";
-			}
-		}
-		$arItem["SECTION_NAME"] = $arSectionNamesCache[$arItem["IBLOCK_SECTION_ID"]];
-		$arItem["SECTION_URL"] = legacy_build_url($BASE_URL, array(), array("section" => $arItem["IBLOCK_SECTION_ID"]));
-	}
-
-	// просмотры — из своей таблицы, по запросу на строку
-	$arItem["VIEWS"] = legacy_get_views($arItem["ID"]);
-
-	$arResult["ITEMS"][] = $arItem;
-}
-
-if ($bSortByViews && count($arResult["ITEMS"]) > 1) {
-	usort($arResult["ITEMS"], function ($a, $b) {
-		if ($a["VIEWS"] == $b["VIEWS"]) {
-			return intval($b["ID"]) - intval($a["ID"]);
-		}
-		return $b["VIEWS"] - $a["VIEWS"];
-	});
-}
-
-// --- постраничка ---
+$iTotal = $listDto->total;
+$iPages = $listDto->pages;
+$iPage = $listDto->page;
 
 $arNav = array(
 	"PAGE" => $iPage,
@@ -606,31 +395,17 @@ if ($iPage < $iPages) {
 }
 $arResult["NAV"] = $arNav;
 
-// ссылки для переключения сортировки
 $arResult["SORT_URLS"] = array();
 foreach (array("date", "salary", "views", "name") as $sortCode) {
 	$arResult["SORT_URLS"][$sortCode] = legacy_build_url($BASE_URL, $arUrlParams, array("sort" => ($sortCode == $arParams["DEFAULT_SORT"] ? "" : $sortCode), "page" => ""));
 }
 $arResult["RESET_URL"] = $BASE_URL;
 
-// --- популярные ---
-
 if ($arParams["SHOW_POPULAR"] == "Y") {
-	$arPopularIds = legacy_get_popular_ids($arParams["POPULAR_COUNT"]);
-	foreach ($arPopularIds as $popularId => $views) {
-		$rsPopular = CIBlockElement::GetByID($popularId);
-		if ($arPopular = $rsPopular->GetNext()) {
-			if ($arPopular["ACTIVE"] != "Y" || $arPopular["IBLOCK_ID"] != $IBLOCK_ID) {
-				continue;
-			}
-			$arPopular["URL"] = legacy_vacancy_url($arPopular, $BASE_URL);
-			$arPopular["VIEWS"] = $views;
-			$arResult["POPULAR"][] = $arPopular;
-		}
+	foreach ($vacancyService->getPopular($arParams["POPULAR_COUNT"]) as $popularDto) {
+		$arResult["POPULAR"][] = $buildItemArray($popularDto, $arResult["SECTIONS"], $BASE_URL, false);
 	}
 }
-
-// --- заголовок ---
 
 $title = GetMessage("LEGACY_VACANCIES_TITLE_LIST");
 if ($arFilterCurrent["section"] > 0 && isset($arResult["SECTIONS"][$arFilterCurrent["section"]])) {
@@ -646,21 +421,3 @@ $APPLICATION->SetTitle($title);
 $APPLICATION->AddChainItem(GetMessage("LEGACY_VACANCIES_TITLE_LIST"), $BASE_URL);
 
 $this->IncludeComponentTemplate();
-
-// ------------------------------------------------------------------
-// Старый фильтр по зарплате "вилкой". Не используется с 2020, оставлен "на всякий случай".
-// ------------------------------------------------------------------
-if (!function_exists("__legacy_vacancies_salary_range_filter")) {
-	function __legacy_vacancies_salary_range_filter($arFilter, $from, $to)
-	{
-		$from = intval($from);
-		$to = intval($to);
-		if ($from > 0) {
-			$arFilter[">=PROPERTY_SALARY_TO"] = $from;
-		}
-		if ($to > 0) {
-			$arFilter["<=PROPERTY_SALARY_FROM"] = $to;
-		}
-		return $arFilter;
-	}
-}

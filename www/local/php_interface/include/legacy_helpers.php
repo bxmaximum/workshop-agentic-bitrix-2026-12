@@ -18,58 +18,29 @@ global $LEGACY_CACHE;
 $LEGACY_CACHE = array();
 
 /**
- * ID инфоблока вакансий. Ищем по коду каждый раз, когда спрашивают.
+ * ID инфоблока вакансий (шов -> VacancyService).
  */
 function legacy_get_iblock_id($code = LEGACY_VACANCY_IBLOCK_CODE)
 {
-	global $LEGACY_CACHE;
-	if (isset($LEGACY_CACHE["IBLOCK_" . $code])) {
-		return $LEGACY_CACHE["IBLOCK_" . $code];
-	}
-	if (!CModule::IncludeModule("iblock")) {
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
 		return 0;
 	}
-	$rs = CIBlock::GetList(array(), array("CODE" => $code, "TYPE" => LEGACY_VACANCY_IBLOCK_TYPE, "CHECK_PERMISSIONS" => "N"));
-	if ($ar = $rs->Fetch()) {
-		$LEGACY_CACHE["IBLOCK_" . $code] = intval($ar["ID"]);
-		return intval($ar["ID"]);
-	}
-	// на всякий случай пробуем без типа (на старом сайте тип назывался content)
-	$rs = CIBlock::GetList(array(), array("CODE" => $code, "CHECK_PERMISSIONS" => "N"));
-	if ($ar = $rs->Fetch()) {
-		$LEGACY_CACHE["IBLOCK_" . $code] = intval($ar["ID"]);
-		return intval($ar["ID"]);
-	}
-	return 0;
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\VacancyService::class)
+		->getIblockId((string)$code);
 }
 
 /**
- * Список значений свойства типа "список" в виде ID => VALUE
+ * Список значений свойства типа "список" в виде ID => VALUE (шов -> VacancyService)
  */
 function legacy_get_enum_list($iblockId, $propertyCode)
 {
-	global $LEGACY_CACHE;
-	$key = "ENUM_" . $iblockId . "_" . $propertyCode;
-	if (isset($LEGACY_CACHE[$key])) {
-		return $LEGACY_CACHE[$key];
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+		return array();
 	}
-	$result = array();
-	if (CModule::IncludeModule("iblock")) {
-		$rs = CIBlockPropertyEnum::GetList(
-			array("SORT" => "ASC", "VALUE" => "ASC"),
-			array("IBLOCK_ID" => $iblockId, "CODE" => $propertyCode)
-		);
-		while ($ar = $rs->Fetch()) {
-			$result[$ar["ID"]] = array(
-				"ID" => $ar["ID"],
-				"VALUE" => $ar["VALUE"],
-				"XML_ID" => $ar["XML_ID"],
-				"SORT" => $ar["SORT"],
-			);
-		}
-	}
-	$LEGACY_CACHE[$key] = $result;
-	return $result;
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\VacancyService::class)
+		->getEnumList(intval($iblockId), (string)$propertyCode);
 }
 
 /**
@@ -360,18 +331,25 @@ function legacy_build_url($baseUrl, $arCurrent, $arReplace = array())
 }
 
 /**
- * Старая функция, больше нигде не используется (проверял в 2022). Удалять страшно.
+ * Старая функция обратной совместимости (шов -> VacancyService).
  */
 function legacy_get_vacancy_by_id_old($id)
 {
-	if (!CModule::IncludeModule("iblock")) {
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
 		return false;
 	}
-	$rs = CIBlockElement::GetByID(intval($id));
-	if ($ob = $rs->GetNextElement()) {
-		$ar = $ob->GetFields();
-		$ar["PROPERTIES"] = $ob->GetProperties();
-		return $ar;
+	$dto = \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\VacancyService::class)
+		->findByIdRaw(intval($id));
+	if (!$dto) {
+		return false;
 	}
-	return false;
+	return array(
+		"ID" => $dto->id,
+		"IBLOCK_ID" => $dto->iblockId,
+		"NAME" => htmlspecialcharsEx($dto->name),
+		"~NAME" => $dto->name,
+		"CODE" => htmlspecialcharsEx($dto->code),
+		"IBLOCK_SECTION_ID" => $dto->sectionId,
+	);
 }

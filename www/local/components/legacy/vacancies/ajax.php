@@ -31,19 +31,11 @@ switch ($action) {
 			$result["error"] = "Не указана вакансия";
 			break;
 		}
-		// проверяем, что вакансия есть и активна
 		$exists = false;
-		if (CModule::IncludeModule("iblock")) {
-			$rs = CIBlockElement::GetList(
-				array(),
-				array("IBLOCK_ID" => legacy_get_iblock_id(), "ID" => $id, "ACTIVE" => "Y"),
-				false,
-				false,
-				array("ID")
-			);
-			if ($rs->Fetch()) {
-				$exists = true;
-			}
+		if (\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+			$vacancyService = \Bitrix\Main\DI\ServiceLocator::getInstance()
+				->get(\Ws\Vacancies\Public\Service\VacancyService::class);
+			$exists = $vacancyService->existsActive($id);
 		}
 		if (!$exists) {
 			$result["error"] = "Вакансия не найдена";
@@ -107,18 +99,13 @@ switch ($action) {
 			$arErrors["timeout"] = "Вы уже отправляли отклик, подождите минуту";
 		}
 
-		$arVacancy = false;
-		if ($vacancyId > 0) {
-			$rs = CIBlockElement::GetList(
-				array(),
-				array("IBLOCK_ID" => legacy_get_iblock_id(), "ID" => $vacancyId, "ACTIVE" => "Y", "ACTIVE_DATE" => "Y"),
-				false,
-				false,
-				array("ID", "NAME", "CODE")
-			);
-			$arVacancy = $rs->GetNext();
+		$vacancyDto = null;
+		if ($vacancyId > 0 && \Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+			$vacancyService = \Bitrix\Main\DI\ServiceLocator::getInstance()
+				->get(\Ws\Vacancies\Public\Service\VacancyService::class);
+			$vacancyDto = $vacancyService->findActive(id: $vacancyId);
 		}
-		if (!$arVacancy) {
+		if (!$vacancyDto) {
 			$arErrors["vacancy"] = "Вакансия не найдена или закрыта";
 		}
 
@@ -127,6 +114,12 @@ switch ($action) {
 			$result["error"] = implode("; ", $arErrors);
 			break;
 		}
+
+		$arVacancy = array(
+			"ID" => $vacancyDto->id,
+			"~NAME" => $vacancyDto->name,
+			"CODE" => $vacancyDto->code,
+		);
 
 		$ip = isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : "";
 		$userId = $USER->IsAuthorized() ? intval($USER->GetID()) : 0;

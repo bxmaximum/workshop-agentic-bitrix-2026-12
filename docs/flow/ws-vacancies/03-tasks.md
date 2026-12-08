@@ -18,10 +18,10 @@
 <!-- смена харнесса -->
 
 ## Шаг 2 · Выборка: ORM инфоблока и снятие N+1
-- [ ] 2.1 `VacancyRepository` поверх `ElementVacancyTable` (`API_CODE = Vacancy`) + DTO
-- [ ] 2.2 `make:service Vacancy` (`lib/Public/Service/`) с пакетной загрузкой тегов, просмотров и откликов
-- [ ] 2.3 Перевести `component.php`, `ajax.php` и `legacy_helpers.php` на `VacancyService`, сохранив форму/экранирование `$arResult` и баги №1, №3, №8, №9, №14
-- [ ] 2.4 Проверка: `./vendor/bin/pest` (69/69), `grep 'CIBlockElement\|CIBlockSection\|CIBlockPropertyEnum'` пуст, N+1 снят
+- [x] 2.1 `VacancyRepository` поверх `ElementVacancyTable` (`API_CODE = Vacancy`) + DTO
+- [x] 2.2 `make:service Vacancy` (`lib/Public/Service/`) с пакетной загрузкой тегов, просмотров и откликов
+- [x] 2.3 Перевести `component.php`, `ajax.php` и `legacy_helpers.php` на `VacancyService`, сохранив форму/экранирование `$arResult` и баги №1, №3, №8, №9, №14
+- [x] 2.4 Проверка: `./vendor/bin/pest` (69/69), `grep 'CIBlockElement\|CIBlockSection\|CIBlockPropertyEnum'` пуст, N+1 снят
 
 ## Шаг 3 · Компонент `class.php`, `$this->request`, D7-сессия, тонкий шаблон
 - [ ] 3.1 `make:service Favorite`, `Sidebar`, `VacancyPage` + `VacancyPresenter` (ключи сессии `LEGACY_VACANCY_FAV`, `LEGACY_LAST_RESPONSE`)
