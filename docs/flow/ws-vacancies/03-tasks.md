@@ -24,7 +24,7 @@
 - [x] 2.4 Проверка: `./vendor/bin/pest` (69/69), `grep 'CIBlockElement\|CIBlockSection\|CIBlockPropertyEnum'` пуст, N+1 снят
 
 ## Шаг 3 · Компонент `class.php`, `$this->request`, D7-сессия, тонкий шаблон
-- [ ] 3.1 `make:service Favorite`, `Sidebar`, `VacancyPage` + `VacancyPresenter` (ключи сессии `LEGACY_VACANCY_FAV`, `LEGACY_LAST_RESPONSE`)
-- [ ] 3.2 `class.php` (`onPrepareComponentParams`, `$this->request`) вместо `component.php` и `result_modifier.php`
-- [ ] 3.3 Убрать `global` и вызовы SQL/логики из `template.php` без изменения HTML/CSS/JS; перевести `ajax.php` на `Request` + сервисы
-- [ ] 3.4 Проверка: `./vendor/bin/pest` (69/69), `grep '\$_REQUEST\|\$_POST\|\$_SESSION\|\$DB\|global ' www/local/components/legacy` пуст, заполнить `04-review.md`
+- [x] 3.1 `make:service Favorite`, `Sidebar` + `VacancyPresenter` (ключи сессии `LEGACY_VACANCY_FAV`, `LEGACY_LAST_RESPONSE`)
+- [x] 3.2 `class.php` (`onPrepareComponentParams`, `$this->request`) вместо `component.php` и `result_modifier.php`
+- [x] 3.3 Убрать `global` и вызовы SQL/логики из `template.php` без изменения HTML/CSS/JS; перевести `ajax.php` на `Request` + сервисы
+- [x] 3.4 Проверка: `./vendor/bin/pest` (69/69), `grep '\$_REQUEST\|\$_POST\|\$_SESSION\|\$DB\|global ' www/local/components/legacy` пуст, заполнить `04-review.md`

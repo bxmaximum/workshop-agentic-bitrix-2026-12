@@ -7,10 +7,7 @@ if (!defined("B_PROLOG_INCLUDED") || B_PROLOG_INCLUDED !== true) die();
  * @var CBitrixComponentTemplate $this
  * @var string $templateFolder
  * @var CMain $APPLICATION
- * @var CDatabase $DB
  */
-
-global $DB, $USER;
 
 $baseUrl = $arResult["BASE_URL"];
 ?>
@@ -26,12 +23,8 @@ $baseUrl = $arResult["BASE_URL"];
 
 <? elseif ($arResult["MODE"] == "detail"):
 	$arItem = $arResult["ITEM"];
-
-	// сколько откликов — считаем прямо здесь, в компоненте этого нет
-	$responseCount = legacy_get_response_count($arItem["ID"]);
-
-	// сколько откликов за последнюю неделю — HR просили показывать "горячесть" (шов -> StatService)
-	$weekCount = legacy_get_week_response_count($arItem["ID"]);
+	$responseCount = intval($arItem["RESPONSES"]);
+	$weekCount = intval($arResult["WEEK_COUNT"]);
 ?>
 
 	<div class="lv-detail">
@@ -96,12 +89,7 @@ $baseUrl = $arResult["BASE_URL"];
 								<? endforeach ?>
 							</div>
 						<? endif ?>
-						<?
-						$v = $arResult["FORM"]["VALUES"];
-						if (empty($v) && $USER->IsAuthorized()) {
-							$v = array("name" => $USER->GetFullName(), "email" => $USER->GetEmail(), "phone" => "", "message" => "");
-						}
-						?>
+						<? $v = $arResult["FORM"]["VALUES"]; ?>
 						<form method="post" action="<?= htmlspecialcharsbx($arItem["URL"]) ?>#respond" class="lv-form-body">
 							<?= bitrix_sessid_post() ?>
 							<input type="hidden" name="legacy_respond" value="Y">
@@ -221,8 +209,7 @@ $baseUrl = $arResult["BASE_URL"];
 			<? else: ?>
 				<div class="lv-items">
 					<? foreach ($arResult["ITEMS"] as $arItem):
-						// откликов по каждой — ещё по запросу на строку
-						$cnt = legacy_get_response_count($arItem["ID"]);
+						$cnt = intval($arItem["RESPONSES"]);
 					?>
 						<div class="lv-item <?= $arItem["HOT"] ? "lv-item-hot" : "" ?>" id="vacancy-<?= intval($arItem["ID"]) ?>">
 							<div class="lv-item-head">
@@ -298,8 +285,7 @@ $baseUrl = $arResult["BASE_URL"];
 			<? endif ?>
 
 			<?
-			// сводка по откликам за неделю — через шов StatService
-			$weekSummary = legacy_get_week_summary();
+			$weekSummary = $arResult["WEEK_SUMMARY"];
 			if (intval($weekSummary["count"]) > 0):
 			?>
 				<div class="lv-box lv-box-muted">

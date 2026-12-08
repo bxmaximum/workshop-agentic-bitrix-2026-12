@@ -254,33 +254,36 @@ function legacy_get_popular_ids($limit = 5)
 }
 
 /**
- * Избранное в сессии
+ * Избранное в сессии (шов -> FavoriteService, прежний ключ LEGACY_VACANCY_FAV)
  */
 function legacy_get_favorites()
 {
-	if (!isset($_SESSION["LEGACY_VACANCY_FAV"]) || !is_array($_SESSION["LEGACY_VACANCY_FAV"])) {
-		$_SESSION["LEGACY_VACANCY_FAV"] = array();
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+		return array();
 	}
-	return $_SESSION["LEGACY_VACANCY_FAV"];
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\FavoriteService::class)
+		->getIds();
 }
 
 function legacy_toggle_favorite($vacancyId)
 {
-	$vacancyId = intval($vacancyId);
-	$fav = legacy_get_favorites();
-	if (in_array($vacancyId, $fav)) {
-		$fav = array_values(array_diff($fav, array($vacancyId)));
-		$_SESSION["LEGACY_VACANCY_FAV"] = $fav;
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
 		return false;
 	}
-	$fav[] = $vacancyId;
-	$_SESSION["LEGACY_VACANCY_FAV"] = $fav;
-	return true;
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\FavoriteService::class)
+		->toggle(intval($vacancyId));
 }
 
 function legacy_is_favorite($vacancyId)
 {
-	return in_array(intval($vacancyId), legacy_get_favorites());
+	if (!\Bitrix\Main\Loader::includeModule("ws.vacancies")) {
+		return false;
+	}
+	return \Bitrix\Main\DI\ServiceLocator::getInstance()
+		->get(\Ws\Vacancies\Public\Service\FavoriteService::class)
+		->has(intval($vacancyId));
 }
 
 /**
