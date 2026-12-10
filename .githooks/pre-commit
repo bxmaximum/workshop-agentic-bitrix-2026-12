@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Git pre-commit: синтаксис staged PHP-файлов + быстрые Unit-тесты без ядра.
+# Подключение один раз после клонирования: git config core.hooksPath .githooks
+set -uo pipefail
+
+dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+staged_php=()
+while IFS= read -r file; do
+    [[ -n "$file" ]] && staged_php+=("$file")
+done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.php')
+
+if [[ ${#staged_php[@]} -gt 0 ]]; then
+    "$dir/lib/lint-file.sh" --staged "${staged_php[@]}" || {
+        echo "pre-commit: исправьте синтаксическую ошибку PHP перед коммитом." >&2
+        exit 1
+    }
+fi
+
+"$dir/lib/unit.sh" || {
+    echo "pre-commit: Unit-тесты упали, коммит отменён." >&2
+    exit 1
+}

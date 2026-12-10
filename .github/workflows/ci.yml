@@ -1,0 +1,36 @@
+# CI: только проверки, которым не нужны живой Битрикс и БД.
+#
+# Integration, Feature и e2e здесь не запускаются:
+# - Integration поднимает ядро из www/bitrix (его нет в репозитории, .gitignore) и MySQL стенда;
+# - Feature ходит на работающий сайт по HTTP (nginx + php-fpm + БД Omut);
+# - e2e гоняет Chromium (Playwright) против того же стенда и перезаливает seed.php.
+# Эти три уровня запускаются локально на стенде (или на self-hosted runner с Omut).
+# В облачном CI — синтаксис PHP по www/local и чистые Unit-тесты без ядра.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+
+      - name: composer install (tests/)
+        working-directory: tests
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: php -l (www/local)
+        run: find www/local -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: Pest Unit
+        working-directory: tests
+        run: ./vendor/bin/pest --testsuite=Unit
