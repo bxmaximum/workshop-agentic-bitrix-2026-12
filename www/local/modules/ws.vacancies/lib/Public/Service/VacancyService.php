@@ -115,17 +115,6 @@ final class VacancyService
             );
         }
 
-        // Сохраняем баг №1: sort=views сортирует только 5 элементов текущей страницы в памяти PHP
-        if ($filter->sort === 'views' && count($enriched) > 1) {
-            usort($enriched, static function (VacancyDto $a, VacancyDto $b): int {
-                if ($a->views === $b->views) {
-                    return $b->id <=> $a->id;
-                }
-
-                return $b->views <=> $a->views;
-            });
-        }
-
         return new VacancyListDto(
             items: $enriched,
             total: $raw['total'],

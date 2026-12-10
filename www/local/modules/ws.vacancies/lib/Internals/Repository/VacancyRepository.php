@@ -13,10 +13,13 @@ use Bitrix\Main\Loader;
 use Bitrix\Main\ORM\Entity;
 use Bitrix\Main\ORM\Fields\ExpressionField;
 use Bitrix\Main\ORM\Fields\IntegerField;
+use Bitrix\Main\ORM\Fields\Relations\Reference;
 use Bitrix\Main\ORM\Fields\StringField;
 use Bitrix\Main\ORM\Query\Filter\ConditionTree;
+use Bitrix\Main\ORM\Query\Join;
 use Bitrix\Main\ORM\Query\Query;
 use Bitrix\Main\Type\DateTime;
+use Ws\Vacancies\Internals\Model\LegacyVacancyStatTable;
 use Ws\Vacancies\Public\Dto\SectionDto;
 use Ws\Vacancies\Public\Dto\VacancyDto;
 use Ws\Vacancies\Public\Dto\VacancyFilterDto;
@@ -230,16 +233,29 @@ final class VacancyRepository
         // Сохраняем баг №7: page больше максимума зажимается к последней странице
         $page = min(max(1, $filter->page), $pages);
 
-        $order = match ($filter->sort) {
-            'salary' => ['SALARY_FROM.VALUE' => 'DESC', 'ID' => 'DESC'],
-            'name' => ['NAME' => 'ASC', 'ID' => 'DESC'],
-            // Сохраняем баг №1: sort=views берёт срез по дате, потом usort в VacancyService
-            'views', 'date' => ['ACTIVE_FROM' => 'DESC', 'ID' => 'DESC'],
-            default => ['ACTIVE_FROM' => 'DESC', 'ID' => 'DESC'],
-        };
+        $listQuery = $this->createBaseQuery()
+            ->where($where);
 
-        $rows = $this->createBaseQuery()
-            ->where($where)
+        if ($filter->sort === 'views') {
+            // Фикс бага №1: глобальная сортировка по просмотрам в SQL до LIMIT/OFFSET.
+            $listQuery->registerRuntimeField(
+                new Reference(
+                    'STAT',
+                    LegacyVacancyStatTable::class,
+                    Join::on('this.ID', 'ref.VACANCY_ID'),
+                    ['join_type' => Join::TYPE_LEFT],
+                )
+            );
+            $order = ['STAT.VIEWS' => 'DESC', 'ID' => 'DESC'];
+        } else {
+            $order = match ($filter->sort) {
+                'salary' => ['SALARY_FROM.VALUE' => 'DESC', 'ID' => 'DESC'],
+                'name' => ['NAME' => 'ASC', 'ID' => 'DESC'],
+                default => ['ACTIVE_FROM' => 'DESC', 'ID' => 'DESC'],
+            };
+        }
+
+        $rows = $listQuery
             ->setOrder($order)
             ->setLimit($pageSize)
             ->setOffset(($page - 1) * $pageSize)
