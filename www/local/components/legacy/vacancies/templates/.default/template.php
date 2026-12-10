@@ -11,7 +11,7 @@ if (!defined("B_PROLOG_INCLUDED") || B_PROLOG_INCLUDED !== true) die();
 
 $baseUrl = $arResult["BASE_URL"];
 ?>
-<div class="lv" id="legacy-vacancies" data-base="<?= htmlspecialcharsbx($baseUrl) ?>">
+<div class="lv" id="legacy-vacancies" data-base="<?= htmlspecialcharsbx($baseUrl) ?>" data-sessid="<?= htmlspecialcharsbx(bitrix_sessid()) ?>">
 
 <? if ($arResult["MODE"] == "404"): ?>
 
@@ -304,12 +304,18 @@ $baseUrl = $arResult["BASE_URL"];
 	var root = document.getElementById("legacy-vacancies");
 	if (!root) return;
 	var base = root.getAttribute("data-base") || "/vacancies/";
+	var sessid = root.getAttribute("data-sessid") || "";
 	root.addEventListener("click", function (e) {
 		var link = e.target.closest(".lv-fav");
 		if (!link) return;
 		e.preventDefault();
 		var id = link.getAttribute("data-id");
-		fetch(base + "ajax.php?action=favorite&id=" + encodeURIComponent(id), {credentials: "same-origin"})
+		fetch(base + "ajax.php", {
+			method: "POST",
+			credentials: "same-origin",
+			headers: {"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+			body: "action=favorite&id=" + encodeURIComponent(id) + "&sessid=" + encodeURIComponent(sessid)
+		})
 			.then(function (r) { return r.json(); })
 			.then(function (data) {
 				if (!data || !data.success) { alert(data && data.error ? data.error : "<?= GetMessage("LV_FAV_ERROR") ?>"); return; }

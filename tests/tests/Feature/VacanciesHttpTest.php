@@ -2,6 +2,17 @@
 
 declare(strict_types=1);
 
+$extractSessid = static function (string $html): string {
+    if (preg_match('/name="sessid"[^>]*value="([^"]+)"/', $html, $m)) {
+        return $m[1];
+    }
+    if (preg_match('/data-sessid="([^"]+)"/', $html, $m)) {
+        return $m[1];
+    }
+
+    throw new RuntimeException('Не удалось извлечь sessid из HTML');
+};
+
 describe('HTTP-контракт страниц /vacancies/ (без браузера)', function () {
     test('список вакансий отвечает 200 и text/html', function () {
         $response = http()->get('/vacancies/');
@@ -26,20 +37,47 @@ describe('HTTP-контракт страниц /vacancies/ (без браузе�
     });
 });
 
-describe('HTTP-контракт /vacancies/ajax.php', function () {
-    test('заголовки JSON и Cache-Control: no-store, GET favorite работает без sessid (баг №11)', function () {
-        $first = http()->get('/vacancies/ajax.php?action=favorite&id=2');
-        $body1 = json_decode((string)$first->getBody(), true, 512, JSON_THROW_ON_ERROR);
+describe('HTTP-контракт /vacancies/ajax.php (с защитой CSRF — фикс бага №11)', function () use ($extractSessid) {
+    test('GET action=favorite без sessid отклоняется с ошибкой CSRF', function () {
+        $response = http()->get('/vacancies/ajax.php?action=favorite&id=2');
+        $body = json_decode((string)$response->getBody(), true, 512, JSON_THROW_ON_ERROR);
 
-        expect($first->getStatusCode())->toBe(200)
-            ->and($first->getHeaderLine('Content-Type'))->toContain('application/json')
-            ->and($first->getHeaderLine('Cache-Control'))->toContain('no-store')
-            ->and($body1)->toBe(['success' => true, 'favorite' => true, 'count' => 1]);
+        expect($response->getStatusCode())->toBe(200)
+            ->and($response->getHeaderLine('Content-Type'))->toContain('application/json')
+            ->and($response->getHeaderLine('Cache-Control'))->toContain('no-store')
+            ->and($body)->toBe([
+                'success' => false,
+                'error' => 'Сессия устарела, обновите страницу',
+            ]);
+    });
 
-        $second = http()->get('/vacancies/ajax.php?action=favorite&id=2');
-        $body2 = json_decode((string)$second->getBody(), true, 512, JSON_THROW_ON_ERROR);
+    test('POST action=favorite с валидным sessid переключает избранное и проверяет ошибки id', function () use ($extractSessid) {
+        $page = http()->get('/vacancies/');
+        $sessid = $extractSessid((string)$page->getBody());
 
-        expect($body2)->toBe(['success' => true, 'favorite' => false, 'count' => 0]);
+        $first = http()->post('/vacancies/ajax.php', [
+            'form_params' => ['action' => 'favorite', 'id' => 2, 'sessid' => $sessid],
+        ]);
+        expect(json_decode((string)$first->getBody(), true, 512, JSON_THROW_ON_ERROR))
+            ->toBe(['success' => true, 'favorite' => true, 'count' => 1]);
+
+        $second = http()->post('/vacancies/ajax.php', [
+            'form_params' => ['action' => 'favorite', 'id' => 2, 'sessid' => $sessid],
+        ]);
+        expect(json_decode((string)$second->getBody(), true, 512, JSON_THROW_ON_ERROR))
+            ->toBe(['success' => true, 'favorite' => false, 'count' => 0]);
+
+        $missingId = http()->post('/vacancies/ajax.php', [
+            'form_params' => ['action' => 'favorite', 'sessid' => $sessid],
+        ]);
+        expect(json_decode((string)$missingId->getBody(), true, 512, JSON_THROW_ON_ERROR))
+            ->toBe(['success' => false, 'error' => 'Не указана вакансия']);
+
+        $inactive = http()->post('/vacancies/ajax.php', [
+            'form_params' => ['action' => 'favorite', 'id' => 15, 'sessid' => $sessid],
+        ]);
+        expect(json_decode((string)$inactive->getBody(), true, 512, JSON_THROW_ON_ERROR))
+            ->toBe(['success' => false, 'error' => 'Вакансия не найдена']);
     });
 
     test('action=views возвращает просмотры и отклики; action=respond по GET запрещён', function () {
@@ -58,10 +96,31 @@ describe('HTTP-контракт /vacancies/ajax.php', function () {
     });
 });
 
-describe('HTTP-контракт формы отклика', function () {
-    test('POST с невалидными полями отдаёт 200 и тексты ошибок', function () {
+describe('HTTP-контракт формы отклика (с защитой CSRF — фикс бага №11)', function () use ($extractSessid) {
+    test('POST формы с пустым sessid отклоняется (200, ошибка CSRF, без редиректа)', function () {
+        $response = http()->post('/vacancies/?CODE=presale-engineer', [
+            'form_params' => [
+                'sessid' => '',
+                'legacy_respond' => 'Y',
+                'name' => 'Без CSRF',
+                'email' => 'nocsrf@example.com',
+                'phone' => '+7 999 000-00-00',
+                'message' => 'Достаточно длинное сообщение для проверки CSRF',
+            ],
+        ]);
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and($response->getHeaderLine('Location'))->toBe('')
+            ->and((string)$response->getBody())->toContain('Сессия устарела, обновите страницу');
+    });
+
+    test('POST с валидным sessid и невалидными полями отдаёт 200 и тексты ошибок валидации', function () use ($extractSessid) {
+        $page = http()->get('/vacancies/?CODE=qa-engineer');
+        $sessid = $extractSessid((string)$page->getBody());
+
         $response = http()->post('/vacancies/?CODE=qa-engineer', [
             'form_params' => [
+                'sessid' => $sessid,
                 'legacy_respond' => 'Y',
                 'name' => '',
                 'email' => 'bad',
@@ -76,10 +135,13 @@ describe('HTTP-контракт формы отклика', function () {
             ->toContain('Напишите пару слов о себе');
     });
 
-    test('POST формы с пустым sessid проходит и делает 302 на &sent=Y (баг №11)', function () {
+    test('POST с валидным sessid и валидными полями делает 302 на &sent=Y', function () use ($extractSessid) {
+        $page = http()->get('/vacancies/?CODE=presale-engineer');
+        $sessid = $extractSessid((string)$page->getBody());
+
         $response = http()->post('/vacancies/?CODE=presale-engineer', [
             'form_params' => [
-                'sessid' => '',
+                'sessid' => $sessid,
                 'legacy_respond' => 'Y',
                 'name' => 'HTTP Тест',
                 'email' => 'http-test@example.com',

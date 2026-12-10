@@ -40,7 +40,11 @@ $responseService = $locator->get(ResponseService::class);
 
 switch ($action) {
     case 'favorite':
-        $id = (int)($request->get('id') ?? 0);
+        if (!$request->isPost() || !check_bitrix_sessid()) {
+            $result['error'] = 'Сессия устарела, обновите страницу';
+            break;
+        }
+        $id = (int)($request->getPost('id') ?? $request->get('id') ?? 0);
         if ($id <= 0) {
             $result['error'] = 'Не указана вакансия';
             break;

@@ -9,5 +9,6 @@ $MESS["LEGACY_VACANCIES_FORM_ERR_EMAIL"] = "Некорректный e-mail";
 $MESS["LEGACY_VACANCIES_FORM_ERR_PHONE"] = "Некорректный телефон";
 $MESS["LEGACY_VACANCIES_FORM_ERR_MESSAGE"] = "Напишите пару слов о себе";
 $MESS["LEGACY_VACANCIES_FORM_ERR_TIMEOUT"] = "Вы уже отправляли отклик, подождите минуту";
+$MESS["LEGACY_VACANCIES_FORM_ERR_CSRF"] = "Сессия устарела, обновите страницу";
 $MESS["LEGACY_VACANCIES_FORM_ERR_DB"] = "Не удалось сохранить отклик, попробуйте позже";
 $MESS["LEGACY_VACANCIES_FORM_OK"] = "Спасибо! Отклик отправлен, мы свяжемся с вами.";

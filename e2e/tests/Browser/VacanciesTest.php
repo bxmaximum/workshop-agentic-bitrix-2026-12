@@ -568,46 +568,22 @@ describe('Вакансии — форма отклика', function () {
             ->assertNotPresent('form.lv-form-body');
     });
 
-    test('пустой sessid не мешает отправке (баг №11)', function () {
+    test('пустой sessid отклоняется с ошибкой CSRF (фикс бага №11)', function () {
         $page = visit(site('/vacancies/?CODE=sales-intern'));
         $page->script('document.querySelector("input[name=sessid]").value = "";');
         $page->type('name', 'Без CSRF')
             ->type('email', 'nocsrf@example.com')
             ->type('message', 'Достаточно длинное сообщение для отклика')
             ->press('Отправить отклик')
-            ->assertSee('Спасибо! Отклик отправлен, мы свяжемся с вами.');
+            ->assertSee('Сессия устарела, обновите страницу')
+            ->assertNotPresent('.lv-form-ok');
     });
 });
 
 describe('Вакансии — AJAX избранное', function () {
-    test('добавление и удаление избранного', function () {
-        $page = visit(site('/vacancies/ajax.php?action=favorite&id=2'));
-        $first = $page->content();
-        expect($first)->toContain('"success":true');
-
-        $page->navigate(site('/vacancies/ajax.php?action=favorite&id=2'));
-        $second = $page->content();
-        expect($second)->toContain('"success":true');
-
-        preg_match('/"favorite":(true|false)/', $first, $m1);
-        preg_match('/"favorite":(true|false)/', $second, $m2);
-        expect($m1[1])->not->toBe($m2[1]);
-    });
-
-    test('ошибка без id и с нечисловым id', function () {
-        visit(site('/vacancies/ajax.php?action=favorite'))
-            ->assertSee('{"success":false,"error":"Не указана вакансия"}');
-
-        visit(site('/vacancies/ajax.php?action=favorite&id=invalid'))
-            ->assertSee('{"success":false,"error":"Не указана вакансия"}');
-    });
-
-    test('несуществующая и неактивная вакансия', function () {
-        visit(site('/vacancies/ajax.php?action=favorite&id=999'))
-            ->assertSee('{"success":false,"error":"Вакансия не найдена"}');
-
-        visit(site('/vacancies/ajax.php?action=favorite&id=15'))
-            ->assertSee('{"success":false,"error":"Вакансия не найдена"}');
+    test('GET-запрос action=favorite без sessid отклоняется (фикс бага №11)', function () {
+        visit(site('/vacancies/ajax.php?action=favorite&id=2'))
+            ->assertSee('{"success":false,"error":"Сессия устарела, обновите страницу"}');
     });
 
     test('неизвестное действие', function () {
@@ -618,13 +594,17 @@ describe('Вакансии — AJAX избранное', function () {
             ->assertSee('{"success":false,"error":"Неизвестное действие"}');
     });
 
-    test('fav=Y после клика ★ показывает избранную вакансию', function () {
+    test('fav=Y после клика ★ показывает избранную вакансию и снимает повторным кликом', function () {
         visit(site('/vacancies/'))
             ->click('#vacancy-1 .lv-fav')
             ->wait(0.4)
             ->navigate(site('/vacancies/?fav=Y'))
             ->assertSee('Вакансии (1)')
             ->assertSee('Senior PHP-разработчик (Битрикс)')
-            ->assertCount('.lv-items .lv-item', 1);
+            ->assertCount('.lv-items .lv-item', 1)
+            ->click('#vacancy-1 .lv-fav')
+            ->wait(0.4)
+            ->navigate(site('/vacancies/?fav=Y'))
+            ->assertSee('Вакансии (0)');
     });
 });

@@ -171,7 +171,7 @@ final class LegacyVacanciesComponent extends CBitrixComponent
             false,
         );
 
-        // Форма отклика (баг №11 сохраняем: без check_bitrix_sessid)
+        // Форма отклика (фикс бага №11: проверка check_bitrix_sessid внутри handleFormSubmit)
         if ($this->arParams['SHOW_FORM'] === 'Y' && $this->request->isPost() && $this->request->getPost('legacy_respond') !== null) {
             $this->handleFormSubmit($vacancyDto, $itemArray);
         } elseif ($this->arResult['FORM']['VALUES'] === []) {
@@ -270,6 +270,13 @@ final class LegacyVacanciesComponent extends CBitrixComponent
             'phone' => $phone,
             'message' => $message,
         ];
+
+        if (!check_bitrix_sessid()) {
+            $this->arResult['FORM']['ERRORS'] = [
+                'csrf' => (string)Loc::getMessage('LEGACY_VACANCIES_FORM_ERR_CSRF'),
+            ];
+            return;
+        }
 
         $validation = $this->responseService->validate(
             name: $name,
