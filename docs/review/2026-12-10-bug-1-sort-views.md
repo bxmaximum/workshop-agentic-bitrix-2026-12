@@ -19,4 +19,4 @@
 
 ## Решения (заполняет человек)
 
-- №1 — в работу: заводим пирамиду `tests/` (Unit / Integration / Feature) и закрываем по TDD в шаге `cp-10`.
+- №1 — **исправлено (`cp-10`)**: добавлена пирамида `tests/` (`Unit`, `Integration`, `Feature`), два Integration-теста в `tests/tests/Integration/VacancyRepositoryTest.php` и `ExpressionField('VIEWS_SORT', 'IFNULL(%s, 0)', ['STAT.VIEWS'])` в `VacancyRepository.php`.

@@ -14,6 +14,8 @@
 /e2e/vendor/
 /e2e/node_modules/
 /e2e/tests/Browser/Screenshots/
+/tests/vendor/
+/tests/.phpunit.result.cache
 
 # Артефакты npx skills и личные настройки IDE / харнессов
 /agent/

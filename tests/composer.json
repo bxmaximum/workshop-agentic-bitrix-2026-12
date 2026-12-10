@@ -1,0 +1,33 @@
+{
+    "name": "workshop/tests",
+    "description": "Пирамида тестов модуля ws.vacancies (Unit, Integration, Feature) и стресс-тест stressless. Отдельный проект рядом с e2e/: Unit без ядра, Integration поднимает ядро Битрикса из ../www, Feature ходит на сайт по HTTP.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "guzzlehttp/guzzle": "^7.0"
+    },
+    "require-dev": {
+        "pestphp/pest": "^5.0",
+        "pestphp/pest-plugin-stressless": "^5.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ws\\Vacancies\\": "../www/local/modules/ws.vacancies/lib/"
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "test:unit": "pest --testsuite Unit",
+        "test:integration": "pest --testsuite Integration",
+        "test:feature": "pest --testsuite Feature"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

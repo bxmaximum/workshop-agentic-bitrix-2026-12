@@ -40,4 +40,5 @@
 - CLI Битрикса — из `www/`: `cd www && php bitrix/bitrix.php <команда> -n`.
 - Сброс данных стенда «Вакансии»: `php docs/legacy/seed.php` (из корня сайта).
 - Браузерные тесты: `cd e2e && ./vendor/bin/pest` (при другом хосте — `SITE_URL=http://workshop.bitrix ./vendor/bin/pest`).
+- Пирамида тестов модуля (`Unit`, `Integration`, `Feature`): `cd tests && composer test` (по отдельности: `composer test:unit`, `composer test:integration`, `composer test:feature`).
 - При рефакторинге легаси каталог `e2e/tests/` не редактировать без явного указания человека.

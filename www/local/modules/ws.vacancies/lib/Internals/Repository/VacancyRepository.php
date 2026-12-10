@@ -237,16 +237,21 @@ final class VacancyRepository
             ->where($where);
 
         if ($filter->sort === 'views') {
-            // Фикс бага №1: глобальная сортировка по просмотрам в SQL до LIMIT/OFFSET.
-            $listQuery->registerRuntimeField(
-                new Reference(
-                    'STAT',
-                    LegacyVacancyStatTable::class,
-                    Join::on('this.ID', 'ref.VACANCY_ID'),
-                    ['join_type' => Join::TYPE_LEFT],
+            // Фикс бага №1 + находка ревью (cp-10): глобальная сортировка в SQL до LIMIT/OFFSET;
+            // LEFT JOIN + IFNULL(STAT.VIEWS, 0) уравнивает вакансию без строки статистики с 0 просмотров.
+            $listQuery
+                ->registerRuntimeField(
+                    new Reference(
+                        'STAT',
+                        LegacyVacancyStatTable::class,
+                        Join::on('this.ID', 'ref.VACANCY_ID'),
+                        ['join_type' => Join::TYPE_LEFT],
+                    )
                 )
-            );
-            $order = ['STAT.VIEWS' => 'DESC', 'ID' => 'DESC'];
+                ->registerRuntimeField(
+                    new ExpressionField('VIEWS_SORT', 'IFNULL(%s, 0)', ['STAT.VIEWS'])
+                );
+            $order = ['VIEWS_SORT' => 'DESC', 'ID' => 'DESC'];
         } else {
             $order = match ($filter->sort) {
                 'salary' => ['SALARY_FROM.VALUE' => 'DESC', 'ID' => 'DESC'],
