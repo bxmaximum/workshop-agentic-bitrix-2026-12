@@ -13,7 +13,7 @@ $extractSessid = static function (string $html): string {
     throw new RuntimeException('Не удалось извлечь sessid из HTML');
 };
 
-describe('HTTP-контракт страниц /vacancies/ (без браузера)', function () {
+describe('HTTP-контракт страниц /vacancies/ (без браузера)', function () use ($extractSessid) {
     test('список вакансий отвечает 200 и text/html', function () {
         $response = http()->get('/vacancies/');
 
@@ -34,6 +34,36 @@ describe('HTTP-контракт страниц /vacancies/ (без браузе�
 
         expect($response->getStatusCode())->toBe(200)
             ->and(trim((string)$response->getBody()))->toBe('');
+    });
+
+    test('кеш компонента не смешивает избранное и sessid между двумя сессиями', function () use ($extractSessid) {
+        $clientA = new \GuzzleHttp\Client([
+            'base_uri' => siteUrl(),
+            'http_errors' => false,
+            'allow_redirects' => false,
+            'cookies' => new \GuzzleHttp\Cookie\CookieJar(),
+        ]);
+        $clientB = new \GuzzleHttp\Client([
+            'base_uri' => siteUrl(),
+            'http_errors' => false,
+            'allow_redirects' => false,
+            'cookies' => new \GuzzleHttp\Cookie\CookieJar(),
+        ]);
+
+        $htmlA1 = (string)$clientA->get('/vacancies/')->getBody();
+        $sessidA = $extractSessid($htmlA1);
+
+        $clientA->post('/vacancies/ajax.php', [
+            'form_params' => ['action' => 'favorite', 'id' => 1, 'sessid' => $sessidA],
+        ]);
+
+        $htmlA2 = (string)$clientA->get('/vacancies/')->getBody();
+        $htmlB = (string)$clientB->get('/vacancies/')->getBody();
+        $sessidB = $extractSessid($htmlB);
+
+        expect($htmlA2)->toContain('class="lv-fav lv-fav-on"')
+            ->and($htmlB)->not->toContain('class="lv-fav lv-fav-on"')
+            ->and($sessidB)->not->toBe($sessidA);
     });
 });
 

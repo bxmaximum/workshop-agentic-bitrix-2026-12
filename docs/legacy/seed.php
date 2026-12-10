@@ -441,5 +441,9 @@ foreach ($responses as [$code, $name, $email, $daysAgo, $status]) {
 }
 out('Отклики сброшены к исходным значениям (' . count($responses) . ')');
 
+if (defined('BX_COMP_MANAGED_CACHE')) {
+    Bitrix\Main\Application::getInstance()->getTaggedCache()->clearByTag('ws_vacancies');
+}
+
 out('');
 out('Готово. Откройте /vacancies/ — список должен показать 14 активных вакансий на 3 страницах.');

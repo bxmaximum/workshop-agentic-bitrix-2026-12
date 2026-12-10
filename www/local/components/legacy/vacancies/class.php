@@ -6,6 +6,7 @@ if (!defined('B_PROLOG_INCLUDED') || B_PROLOG_INCLUDED !== true) {
     die();
 }
 
+use Bitrix\Main\Application;
 use Bitrix\Main\Context;
 use Bitrix\Main\DI\ServiceLocator;
 use Bitrix\Main\Engine\CurrentUser;
@@ -26,6 +27,8 @@ Loc::loadMessages(__FILE__);
 final class LegacyVacanciesComponent extends CBitrixComponent
 {
     private const ALLOWED_SORTS = ['date', 'salary', 'views', 'name'];
+    private const CACHE_TAG_LIST = 'ws_vacancies';
+    private const CACHE_TAG_ITEM_PREFIX = 'ws_vacancies_item_';
 
     private VacancyService $vacancyService;
     private StatService $statService;
@@ -62,6 +65,9 @@ final class LegacyVacanciesComponent extends CBitrixComponent
         $eventName = isset($arParams['FORM_EVENT_NAME']) ? trim((string)$arParams['FORM_EVENT_NAME']) : '';
         $arParams['FORM_EVENT_NAME'] = $eventName !== '' ? $eventName : 'LEGACY_VACANCY_RESPONSE';
         $arParams['FORM_EMAIL_TO'] = isset($arParams['FORM_EMAIL_TO']) ? trim((string)$arParams['FORM_EMAIL_TO']) : '';
+
+        $arParams['CACHE_TIME'] = max(0, (int)($arParams['CACHE_TIME'] ?? 3600));
+        $arParams['CACHE_TYPE'] = (string)($arParams['CACHE_TYPE'] ?? 'A');
 
         return $arParams;
     }
@@ -103,6 +109,62 @@ final class LegacyVacanciesComponent extends CBitrixComponent
         }
 
         $filterCurrent = $this->parseFilter();
+        $isFormPost = $this->request->isPost() && $this->request->getPost('legacy_respond') !== null;
+        $isSentBanner = (string)$this->request->get('sent') === 'Y';
+        // Персональный фильтр fav=Y, POST формы и ?sent=Y идут мимо кеша.
+        $skipCache = $isFormPost || $isSentBanner || $filterCurrent['fav'] === 'Y';
+
+        $cacheId = [
+            $iblockId,
+            $elementId,
+            $elementCode,
+            $filterCurrent['section'],
+            $filterCurrent['city'],
+            $filterCurrent['exp'],
+            $filterCurrent['salary'],
+            $filterCurrent['hot'],
+            $filterCurrent['q'],
+            $filterCurrent['sort'],
+            $filterCurrent['page'],
+        ];
+
+        if ($skipCache) {
+            $this->buildResult($iblockId, $elementId, $elementCode, $filterCurrent, $baseUrl, $favorites);
+        } elseif ($this->startResultCache((int)$this->arParams['CACHE_TIME'], $cacheId)) {
+            $this->buildResult($iblockId, $elementId, $elementCode, $filterCurrent, $baseUrl, []);
+            if ($this->arResult['MODE'] === '404') {
+                $this->abortResultCache();
+            } else {
+                // Персональные FORM и IS_FAVORITE не сохраняем в общий кеш.
+                unset($this->arResult['FORM'], $this->arResult['FAVORITES']);
+                $this->stripFavoriteFlags();
+                $this->registerCacheTags();
+                $this->endResultCache();
+            }
+        } else {
+            // Cache hit: на детальной обновляем просмотры и живые счётчики.
+            $this->refreshDetailStatsOnCacheHit();
+        }
+
+        $this->applyFavorites($favorites);
+        $this->ensureForm();
+        $this->applyHttpStatus();
+        $this->applyStoredMeta();
+        $this->includeComponentTemplate();
+    }
+
+    /**
+     * @param array<string, mixed> $filterCurrent
+     * @param list<int> $favorites
+     */
+    private function buildResult(
+        int $iblockId,
+        int $elementId,
+        string $elementCode,
+        array $filterCurrent,
+        string $baseUrl,
+        array $favorites,
+    ): void {
         $sections = $this->presenter->presentSections(
             $this->vacancyService->getSectionsWithCounts($iblockId),
             $baseUrl,
@@ -130,10 +192,16 @@ final class LegacyVacanciesComponent extends CBitrixComponent
             'WEEK_COUNT' => 0,
             'WEEK_SUMMARY' => ['count' => 0, 'vacancies' => 0],
             'ERROR' => '',
+            'META' => [
+                'TITLE' => '',
+                'DESCRIPTION' => '',
+                'KEYWORDS' => '',
+                'CHAIN' => [],
+            ],
         ];
 
         if ($elementId > 0 || $elementCode !== '') {
-            $this->executeDetail($elementId, $elementCode, $baseUrl, $sections);
+            $this->executeDetail($elementId, $elementCode, $baseUrl, $sections, $favorites);
             return;
         }
 
@@ -142,10 +210,15 @@ final class LegacyVacanciesComponent extends CBitrixComponent
 
     /**
      * @param array<int, array<string, mixed>> $sections
+     * @param list<int> $favorites
      */
-    private function executeDetail(int $elementId, string $elementCode, string $baseUrl, array $sections): void
-    {
-        $app = $GLOBALS['APPLICATION'];
+    private function executeDetail(
+        int $elementId,
+        string $elementCode,
+        string $baseUrl,
+        array $sections,
+        array $favorites,
+    ): void {
         $this->arResult['MODE'] = 'detail';
 
         // Баг №5 сохраняем: приоритет ID над CODE
@@ -156,10 +229,7 @@ final class LegacyVacanciesComponent extends CBitrixComponent
         if ($vacancyDto === null) {
             $this->arResult['MODE'] = '404';
             $this->arResult['ERROR'] = (string)Loc::getMessage('LEGACY_VACANCIES_ERR_NOT_FOUND');
-            $app->SetTitle($this->arResult['ERROR']);
-            @define('ERROR_404', 'Y');
-            CHTTP::SetStatus('404 Not Found');
-            $this->includeComponentTemplate();
+            $this->arResult['META']['TITLE'] = $this->arResult['ERROR'];
             return;
         }
 
@@ -167,28 +237,13 @@ final class LegacyVacanciesComponent extends CBitrixComponent
             $vacancyDto,
             $sections,
             $baseUrl,
-            $this->favoriteService->has($vacancyDto->id),
+            in_array($vacancyDto->id, $favorites, true),
             false,
         );
 
         // Форма отклика (фикс бага №11: проверка check_bitrix_sessid внутри handleFormSubmit)
         if ($this->arParams['SHOW_FORM'] === 'Y' && $this->request->isPost() && $this->request->getPost('legacy_respond') !== null) {
             $this->handleFormSubmit($vacancyDto, $itemArray);
-        } elseif ($this->arResult['FORM']['VALUES'] === []) {
-            $currentUser = CurrentUser::get();
-            if ($currentUser->getId() > 0) {
-                $this->arResult['FORM']['VALUES'] = [
-                    'name' => (string)$currentUser->getFullName(),
-                    'email' => (string)$currentUser->getEmail(),
-                    'phone' => '',
-                    'message' => '',
-                ];
-            }
-        }
-
-        // Баг №12 сохраняем: прямой GET ?sent=Y показывает успех
-        if ((string)$this->request->get('sent') === 'Y') {
-            $this->arResult['FORM']['SENT'] = true;
         }
 
         // Баг №13 сохраняем: каждый GET увеличивает просмотры
@@ -213,7 +268,7 @@ final class LegacyVacanciesComponent extends CBitrixComponent
                 $relatedDto,
                 $sections,
                 $baseUrl,
-                $this->favoriteService->has($relatedDto->id),
+                in_array($relatedDto->id, $favorites, true),
                 false,
             );
         }
@@ -222,36 +277,36 @@ final class LegacyVacanciesComponent extends CBitrixComponent
                 $popularDto,
                 $sections,
                 $baseUrl,
-                $this->favoriteService->has($popularDto->id),
+                in_array($popularDto->id, $favorites, true),
                 false,
             );
         }
 
         $this->arResult['ITEM'] = $itemArray;
 
-        // Баг №17 сохраняем: title детальной с зарплатой в скобках (перенесено из result_modifier.php)
+        // Баг №17 сохраняем: title детальной с зарплатой в скобках
         $title = (string)$itemArray['NAME'];
         if ($itemArray['SALARY_TEXT'] !== '' && $itemArray['SALARY_TEXT'] !== 'по договорённости') {
             $title .= ' (' . $itemArray['SALARY_TEXT'] . ')';
         }
-        $app->SetTitle($title);
 
         $description = trim(strip_tags((string)$itemArray['~PREVIEW_TEXT']));
         if (mb_strlen($description) > 160) {
             $description = mb_substr($description, 0, 157) . '...';
         }
-        if ($description !== '') {
-            $app->SetPageProperty('description', $description);
-        }
-        $app->SetPageProperty('keywords', implode(', ', $itemArray['TAGS']));
 
-        $app->AddChainItem((string)Loc::getMessage('LEGACY_VACANCIES_TITLE_LIST'), $baseUrl);
+        $chain = [[(string)Loc::getMessage('LEGACY_VACANCIES_TITLE_LIST'), $baseUrl]];
         if ($itemArray['SECTION_NAME'] !== '' && $itemArray['SECTION_URL'] !== '') {
-            $app->AddChainItem((string)$itemArray['SECTION_NAME'], (string)$itemArray['SECTION_URL']);
+            $chain[] = [(string)$itemArray['SECTION_NAME'], (string)$itemArray['SECTION_URL']];
         }
-        $app->AddChainItem((string)$itemArray['NAME']);
+        $chain[] = [(string)$itemArray['NAME'], ''];
 
-        $this->includeComponentTemplate();
+        $this->arResult['META'] = [
+            'TITLE' => $title,
+            'DESCRIPTION' => $description,
+            'KEYWORDS' => implode(', ', $itemArray['TAGS']),
+            'CHAIN' => $chain,
+        ];
     }
 
     /**
@@ -320,6 +375,7 @@ final class LegacyVacanciesComponent extends CBitrixComponent
             } else {
                 $responseId = (int)($createResult->getData()['ID'] ?? 0);
                 $this->responseService->markSent();
+                $this->invalidateCacheTags($vacancyDto->id);
 
                 $host = (string)Context::getCurrent()->getServer()->getHttpHost();
                 $eventFields = [
@@ -351,8 +407,6 @@ final class LegacyVacanciesComponent extends CBitrixComponent
      */
     private function executeList(array $filterCurrent, string $baseUrl, array $sections, array $favorites): void
     {
-        $app = $GLOBALS['APPLICATION'];
-
         $listDto = $this->vacancyService->getList(new VacancyFilterDto(
             city: (int)$filterCurrent['city'],
             section: (int)$filterCurrent['section'],
@@ -431,19 +485,166 @@ final class LegacyVacanciesComponent extends CBitrixComponent
         if ($listDto->page > 1) {
             $title .= ', страница ' . $listDto->page;
         }
-        $app->SetTitle($title);
-        $app->AddChainItem((string)Loc::getMessage('LEGACY_VACANCIES_TITLE_LIST'), $baseUrl);
 
-        // Баг №17 сохраняем: description списка из первых 5 названий (перенесено из result_modifier.php)
+        // Баг №17 сохраняем: description списка из первых 5 названий
         $names = [];
         foreach ($this->arResult['ITEMS'] as $item) {
             $names[] = (string)$item['~NAME'];
         }
-        if ($names !== []) {
-            $app->SetPageProperty('description', 'Вакансии: ' . implode(', ', array_slice($names, 0, 5)));
+        $description = $names !== [] ? 'Вакансии: ' . implode(', ', array_slice($names, 0, 5)) : '';
+
+        $this->arResult['META'] = [
+            'TITLE' => $title,
+            'DESCRIPTION' => $description,
+            'KEYWORDS' => '',
+            'CHAIN' => [[(string)Loc::getMessage('LEGACY_VACANCIES_TITLE_LIST'), $baseUrl]],
+        ];
+    }
+
+    private function registerCacheTags(): void
+    {
+        if (!defined('BX_COMP_MANAGED_CACHE')) {
+            return;
         }
 
-        $this->includeComponentTemplate();
+        $taggedCache = Application::getInstance()->getTaggedCache();
+        $taggedCache->registerTag(self::CACHE_TAG_LIST);
+        if (($this->arResult['MODE'] ?? '') === 'detail' && !empty($this->arResult['ITEM']['ID'])) {
+            $taggedCache->registerTag(self::CACHE_TAG_ITEM_PREFIX . (int)$this->arResult['ITEM']['ID']);
+        }
+    }
+
+    private function invalidateCacheTags(int $vacancyId): void
+    {
+        if (!defined('BX_COMP_MANAGED_CACHE')) {
+            return;
+        }
+
+        $taggedCache = Application::getInstance()->getTaggedCache();
+        $taggedCache->clearByTag(self::CACHE_TAG_LIST);
+        if ($vacancyId > 0) {
+            $taggedCache->clearByTag(self::CACHE_TAG_ITEM_PREFIX . $vacancyId);
+        }
+    }
+
+    private function stripFavoriteFlags(): void
+    {
+        foreach (['ITEMS', 'RELATED', 'POPULAR'] as $key) {
+            if (!empty($this->arResult[$key]) && is_array($this->arResult[$key])) {
+                foreach ($this->arResult[$key] as &$row) {
+                    $row['IS_FAVORITE'] = false;
+                }
+                unset($row);
+            }
+        }
+        if (!empty($this->arResult['ITEM']) && is_array($this->arResult['ITEM'])) {
+            $this->arResult['ITEM']['IS_FAVORITE'] = false;
+        }
+    }
+
+    /**
+     * @param list<int> $favorites
+     */
+    private function applyFavorites(array $favorites): void
+    {
+        $favMap = array_fill_keys($favorites, true);
+        $this->arResult['FAVORITES'] = $favorites;
+
+        foreach (['ITEMS', 'RELATED', 'POPULAR'] as $key) {
+            if (!empty($this->arResult[$key]) && is_array($this->arResult[$key])) {
+                foreach ($this->arResult[$key] as &$row) {
+                    $row['IS_FAVORITE'] = isset($favMap[(int)($row['ID'] ?? 0)]);
+                }
+                unset($row);
+            }
+        }
+        if (!empty($this->arResult['ITEM']) && is_array($this->arResult['ITEM'])) {
+            $this->arResult['ITEM']['IS_FAVORITE'] = isset($favMap[(int)($this->arResult['ITEM']['ID'] ?? 0)]);
+        }
+    }
+
+    private function refreshDetailStatsOnCacheHit(): void
+    {
+        if (($this->arResult['MODE'] ?? '') !== 'detail' || empty($this->arResult['ITEM']['ID'])) {
+            return;
+        }
+
+        $itemId = (int)$this->arResult['ITEM']['ID'];
+        if (!$this->request->isPost()) {
+            $this->statService->registerView($itemId);
+        }
+
+        $views = $this->statService->getViews($itemId);
+        $this->arResult['ITEM']['VIEWS'] = $views;
+        $this->arResult['ITEM']['VIEWS_FORMATTED'] = $this->presenter->formatNumber($views);
+        $this->arResult['ITEM']['RESPONSES'] = $this->statService->getResponseCount($itemId);
+        $this->arResult['WEEK_COUNT'] = $this->statService->getWeekResponseCount($itemId);
+    }
+
+    private function ensureForm(): void
+    {
+        if (!isset($this->arResult['FORM']) || !is_array($this->arResult['FORM'])) {
+            $this->arResult['FORM'] = ['ERRORS' => [], 'VALUES' => [], 'SENT' => false];
+        }
+
+        if (($this->arResult['MODE'] ?? '') !== 'detail') {
+            return;
+        }
+
+        if ($this->arResult['FORM']['VALUES'] === []) {
+            $currentUser = CurrentUser::get();
+            if ($currentUser->getId() > 0) {
+                $this->arResult['FORM']['VALUES'] = [
+                    'name' => (string)$currentUser->getFullName(),
+                    'email' => (string)$currentUser->getEmail(),
+                    'phone' => '',
+                    'message' => '',
+                ];
+            }
+        }
+
+        // Баг №12 сохраняем: прямой GET ?sent=Y показывает успех
+        if ((string)$this->request->get('sent') === 'Y') {
+            $this->arResult['FORM']['SENT'] = true;
+        }
+    }
+
+    private function applyHttpStatus(): void
+    {
+        if (($this->arResult['MODE'] ?? '') !== '404') {
+            return;
+        }
+
+        @define('ERROR_404', 'Y');
+        CHTTP::SetStatus('404 Not Found');
+    }
+
+    private function applyStoredMeta(): void
+    {
+        $meta = $this->arResult['META'] ?? [];
+        if (!is_array($meta) || $meta === []) {
+            return;
+        }
+
+        $app = $GLOBALS['APPLICATION'];
+        if (!empty($meta['TITLE'])) {
+            $app->SetTitle((string)$meta['TITLE']);
+        }
+        if (!empty($meta['DESCRIPTION'])) {
+            $app->SetPageProperty('description', (string)$meta['DESCRIPTION']);
+        }
+        if (!empty($meta['KEYWORDS'])) {
+            $app->SetPageProperty('keywords', (string)$meta['KEYWORDS']);
+        }
+        if (!empty($meta['CHAIN']) && is_array($meta['CHAIN'])) {
+            foreach ($meta['CHAIN'] as $crumb) {
+                $name = (string)($crumb[0] ?? '');
+                $url = (string)($crumb[1] ?? '');
+                if ($name !== '') {
+                    $app->AddChainItem($name, $url);
+                }
+            }
+        }
     }
 
     /**

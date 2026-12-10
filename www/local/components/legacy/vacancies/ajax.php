@@ -6,6 +6,7 @@ if (!defined('B_PROLOG_INCLUDED') || B_PROLOG_INCLUDED !== true) {
     die();
 }
 
+use Bitrix\Main\Application;
 use Bitrix\Main\Context;
 use Bitrix\Main\DI\ServiceLocator;
 use Bitrix\Main\Engine\CurrentUser;
@@ -127,6 +128,11 @@ switch ($action) {
 
         $responseId = (int)($createResult->getData()['ID'] ?? 0);
         $responseService->markSent();
+        if (defined('BX_COMP_MANAGED_CACHE')) {
+            $taggedCache = Application::getInstance()->getTaggedCache();
+            $taggedCache->clearByTag('ws_vacancies');
+            $taggedCache->clearByTag('ws_vacancies_item_' . $vacancyDto->id);
+        }
 
         $host = (string)Context::getCurrent()->getServer()->getHttpHost();
         CEvent::Send('LEGACY_VACANCY_RESPONSE', SITE_ID, [
