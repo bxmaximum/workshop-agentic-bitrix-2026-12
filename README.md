@@ -2,7 +2,7 @@
 
 Стенд второго потока воркшопа [«Agentic Bitrix: разработка на 1С-Битрикс через AI-агентов»](https://bxmax.ru/workshops/agentic-bitrix), декабрь 2026 года. Ведёт Кирилл Новожилов.
 
-В репозитории лежат материалы первых пяти занятий (1, 3, 8, 10 и 15 декабря): настройка окружения и скиллов, модуль `ws.faq` по Spec Driven Development, рефакторинг легаси-раздела «Вакансии» в модуль `ws.vacancies`, пирамида тестов `tests/`, перекрёстное ревью по скиллу `bitrix-code-review`, фиксы багов №1 и №11 (CSRF), общие git-хуки, CI, стресс-тест `pest-plugin-stressless`, тегированный кеш компонента, а также проектный скилл `project-context`, read-only MCP-сервер `bitrix-stand` на PHP 8.5, субагенты `analyzer` / `reviewer` / `clarifier` с шаблонами под разные харнессы и скилл `/init` (`project-init`). Финальное занятие 6 (конвейер `/flow`, headless-запуск и ферма) будет добавлено сюда же.
+В репозитории лежат материалы всех шести занятий потока 2.0 (1, 3, 8, 10, 15 и 17 декабря): настройка окружения и скиллов, модуль `ws.faq` по Spec Driven Development, рефакторинг легаси-раздела «Вакансии» в модуль `ws.vacancies`, пирамида тестов `tests/`, перекрёстное ревью по скиллу `bitrix-code-review`, фиксы багов №1, №2 и №11, общие git-хуки, CI, стресс-тест `pest-plugin-stressless`, тегированный кеш компонента, проектный скилл `project-context`, read-only MCP-сервер `bitrix-stand` на PHP 8.5, субагенты и скилл `/init`, полный кросс-харнесс конвейер `/flow` на трёх гейтах и автономная ферма агентов `farm/` (Telegram + `codex exec` / `claude -p` + веб-панель SSE).
 
 Репозиторий первого (сентябрьского) потока: [`bxmaximum/workshop-agentic-bitrix`](https://github.com/bxmaximum/workshop-agentic-bitrix).
 
@@ -38,21 +38,25 @@ git switch -c my-step cp-08
 | [`cp-15`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-15) | `10ad76e` | Занятие 5 · шаг 2: read-only MCP-сервер `bitrix-stand` на PHP 8.5 (`mcp/sdk ^0.10`, `mcp/run.sh`), `SqlGuard` + 22 Unit-теста в `tests/`, подключение в `.codex/config.toml` и шаблоны для Claude Code / Cursor в `mcp/configs/` |
 | [`cp-16`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-16) | `1ca81d8` | Занятие 5 · шаг 3: read-only субагенты `analyzer`, `reviewer`, `clarifier` в `.codex/agents/*.toml` и кросс-харнесс шаблоны с матрицей отличий в `docs/harness-templates/` |
 | [`cp-17`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-17) | `a9f350c` | Занятие 5 · шаг 4: скилл `/init` (`.agents/skills/project-init/`) для переноса агентного слоя на свой проект, обновлённые `AGENTS.md` и `README.md` |
+| [`cp-18`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-18) | `f31f298` | Занятие 6 · шаг 1 (17 декабря): кросс-харнесс конвейер `/flow` (`.agents/skills/flow/`) и роли `planner`, `implementer`, `docs-keeper` (`.codex/agents/` + шаблоны Claude/Cursor) |
+| [`cp-19`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-19) | `ce73f20` | Занятие 6 · шаг 2: эталонный прогон `/flow` на баге №2 (`SPAM` в недельном счётчике), единый `validFilter()`, артефакты `docs/flow/bug-2-spam-week-counter/`, зелёные `tests/` (45) и `e2e/` (67) |
+| [`cp-20`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-20) | `b88b76f` | Занятие 6 · шаг 3: автономная ферма `farm/` (Telegram-бот без зависимостей, headless `codex exec` / `claude -p`, веб-панель SSE `:4420`) |
 
 ## Что где
 
 | Путь | Что внутри |
 |---|---|
 | `AGENTS.md` | правила D7, индекс скиллов и команды стенда для агентов |
-| `.agents/skills/` | 50 скиллов `bitrix-framework-skills`, `pest-browser-characterization`, `bitrix-code-review`, `project-context` и `project-init` |
+| `.agents/skills/` | 50 скиллов `bitrix-framework-skills`, `pest-browser-characterization`, `bitrix-code-review`, `project-context`, `project-init` и `flow` |
 | `mcp/` | read-only MCP-сервер `bitrix-stand` на PHP 8.5 (`mcp/sdk ^0.10`), общая обёртка `mcp/run.sh` и шаблоны подключения `mcp/configs/` |
-| `.codex/` | проектный конфиг Codex (`config.toml` с MCP `bitrix-stand` и read-only субагенты `agents/{analyzer,reviewer,clarifier}.toml`) |
-| `docs/harness-templates/` | матрица отличий харнессов (Codex / Claude Code / Cursor) и готовые шаблоны субагентов + команды `/init` |
+| `.codex/` | проектный конфиг Codex (`config.toml` с MCP `bitrix-stand` и 6 ролей субагентов `agents/*.toml`) |
+| `docs/harness-templates/` | матрица отличий харнессов (Codex / Claude Code / Cursor), шаблоны всех 6 субагентов и команд `/init`, `/flow` |
+| `farm/` | автономная ферма агентов: Telegram-бот (`bot/telegram.mjs`), CLI (`bin/farm` для `codex exec` и `claude -p`), реестр `Projects/registry.md`, веб-панель SSE (`web/server.mjs`) |
 | `docs/flow/ws-faq/` | спека, план, задачи и состояние модуля `ws.faq` |
 | `docs/flow/ws-vacancies/` | спека «баг-в-баг», план, задачи, состояние и таблица ревью по 7 красным флагам |
 | `docs/review/` | отчёты перекрёстного ревью по скиллу `bitrix-code-review` |
 | `docs/legacy/` | `seed.php`, описание поведения `vacancies.md`, карта кода `map.md`, эталон `pest/VacanciesTest.reference.php` |
-| `docs/bugfix_plan.md` | реестр 18 багов легаси (№1 и №11 закрыты на занятии 4, остальные — в ДЗ и на занятиях 5–6) |
+| `docs/bugfix_plan.md` | реестр 18 багов легаси (№1, №2 и №11 закрыты на занятиях 4 и 6; №3 — демо фермы, остальные — в ДЗ) |
 | `www/local/modules/ws.faq/` | модуль вопросов и ответов с оценкой полезности (занятие 2) |
 | `www/local/modules/ws.vacancies/` | модуль раздела «Вакансии»: `Internals/Model`, `Internals/Repository`, `Internals/Presenter`, `Public/Dto`, `Public/Service` (занятия 3–4) |
 | `www/local/components/legacy/vacancies/` | компонент раздела: `class.php` с тегированным кешем и проверкой CSRF, `ajax.php`, тонкий шаблон |
