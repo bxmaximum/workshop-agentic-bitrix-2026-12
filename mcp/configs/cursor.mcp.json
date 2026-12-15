@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bitrix-stand": {
+      "type": "stdio",
+      "command": "bash",
+      "args": ["${workspaceFolder}/mcp/run.sh"]
+    }
+  }
+}

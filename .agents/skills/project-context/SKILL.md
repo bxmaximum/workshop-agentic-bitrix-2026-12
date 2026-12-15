@@ -49,6 +49,25 @@ cd e2e && SITE_URL=http://agentic-12-26.bitrix:8765 ./vendor/bin/pest        # C
 - Облачный CI (`.github/workflows/ci.yml`) гоняет только `php -l` по `www/local` и `Unit`-тесты: ядра `www/bitrix` и БД в CI нет.
 - Характеризующие `e2e/tests/` фиксируют текущее поведение (включая часть багов с меткой «баг №N»). При закрытии бага обновляй ожидания по §3 реестра, а не удаляй тест.
 
+## MCP `bitrix-stand` (только чтение)
+
+Сервер лежит в `mcp/`, запускается общей обёрткой `mcp/run.sh` (подключено в `.codex/config.toml`; шаблоны для Claude Code и Cursor — в `mcp/configs/`).
+
+| Имя | Тип | Когда использовать |
+| --- | --- | --- |
+| `sql_select` | tool | Посчитать строки, проверить гипотезу по БД, сверить фактические цифры до и после правки |
+| `iblock_elements` | tool | Узнать `ID`, `API_CODE`, свойства и элементы инфоблока (`VACANCIES`) |
+| `module_options` | tool | Проверить опции и версии модулей (`main`, `statistic`, `ws.faq`, `ws.vacancies`) с маскированием секретов |
+| `bitrix://modules` | resource | Список установленных модулей и версий (вместо `SELECT` по `b_module`) |
+
+Пример быстрой сверки бага №2 после `seed.php`:
+```sql
+SELECT STATUS, COUNT(*) CNT
+FROM legacy_vacancy_response
+WHERE CREATED >= NOW() - INTERVAL 7 DAY
+GROUP BY STATUS
+```
+
 ## Грабли, которые уже ловили
 
 - В пути Omut на macOS есть пробел (`Application Support`) — в shell и `exec()` всегда бери путь к PHP в кавычки / `escapeshellarg()`.

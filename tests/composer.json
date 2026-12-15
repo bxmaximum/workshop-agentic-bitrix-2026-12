@@ -13,7 +13,8 @@
     },
     "autoload": {
         "psr-4": {
-            "Ws\\Vacancies\\": "../www/local/modules/ws.vacancies/lib/"
+            "Ws\\Vacancies\\": "../www/local/modules/ws.vacancies/lib/",
+            "Workshop\\Mcp\\": "../mcp/src/"
         }
     },
     "scripts": {

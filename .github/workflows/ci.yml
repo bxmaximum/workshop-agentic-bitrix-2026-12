@@ -28,8 +28,10 @@ jobs:
         working-directory: tests
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: php -l (www/local)
-        run: find www/local -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+      - name: php -l (www/local и mcp/)
+        run: |
+          find www/local -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+          find mcp/src mcp/server.php -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
 
       - name: Pest Unit
         working-directory: tests

@@ -1,0 +1,7 @@
+# Проектная конфигурация Codex CLI для стенда Agentic Bitrix 2.0.
+# Единый MCP-сервер bitrix-stand запускается через общую обёртку mcp/run.sh (PHP из Omut).
+
+[mcp_servers.bitrix-stand]
+command = "bash"
+args = ["mcp/run.sh"]
+startup_timeout_sec = 15

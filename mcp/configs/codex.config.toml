@@ -1,0 +1,5 @@
+# Фрагмент для .codex/config.toml (в репозитории уже подключён в корне .codex/config.toml)
+[mcp_servers.bitrix-stand]
+command = "bash"
+args = ["mcp/run.sh"]
+startup_timeout_sec = 15
