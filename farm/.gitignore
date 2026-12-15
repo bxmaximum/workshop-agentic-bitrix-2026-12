@@ -1,0 +1,10 @@
+/config/farm.env
+/logs/*.log
+/logs/*.err
+/logs/*.pid
+/runs/*.json
+/runs/*.jsonl
+/runs/*.err
+/runs/*.exit
+/runs/*.out.md
+/runs/*.lock

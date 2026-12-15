@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# Farm — минимальная кросс-харнесс автоферма агентов (Agentic Bitrix 2.0).
+# Принимает задачи из Telegram (или CLI), находит проект в Projects/registry.md,
+# запускает headless-агента (codex exec или claude -p) и показывает прогресс в вебе по SSE.
+#
+# Использование:
+#   farm/bin/farm up                  запустить веб-панель и Telegram-бота (если задан токен)
+#   farm/bin/farm down | restart      остановить / перезапустить
+#   farm/bin/farm status | doctor     статус сервисов и диагностика окружения
+#   farm/bin/farm web | bot           запустить веб или бота в текущем терминале
+#   farm/bin/farm run <slug> <задача> запустить headless-агента в репозитории проекта
+set -euo pipefail
+export PATH="$HOME/Library/Application Support/Omut/bin/shims:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+
+FARM_ROOT="${FARM_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+ENV_FILE="$FARM_ROOT/config/farm.env"
+if [[ -f "$ENV_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
+
+FARM_ENGINE="${FARM_ENGINE:-codex}"
+FARM_CODEX_MODEL="${FARM_CODEX_MODEL:-}"
+FARM_CODEX_EFFORT="${FARM_CODEX_EFFORT:-high}"
+FARM_USE_WORKTREE="${FARM_USE_WORKTREE:-0}"
+FARM_CLAUDE_MODEL="${FARM_CLAUDE_MODEL:-claude-sonnet-4-5}"
+FARM_CLAUDE_EFFORT="${FARM_CLAUDE_EFFORT:-high}"
+FARM_MAX_TURNS="${FARM_MAX_TURNS:-200}"
+FARM_WEB_PORT="${FARM_WEB_PORT:-4420}"
+FARM_DRY_RUN="${FARM_DRY_RUN:-0}"
+NODE_BIN="${NODE_BIN:-$(command -v node || true)}"
+
+log() { printf '[farm] %s\n' "$*" >&2; }
+
+# Парсер таблицы Projects/registry.md: печатает "repo<TAB>mode<TAB>status"
+registry_row() {
+  awk -F'|' -v slug="$1" '
+    NR > 2 && $2 ~ /[^ ]/ {
+      s=$2; gsub(/^[ \t]+|[ \t]+$/, "", s)
+      if (s == slug) {
+        r=$3; m=$4; st=$5
+        gsub(/^[ \t]+|[ \t]+$/, "", r); gsub(/^[ \t]+|[ \t]+$/, "", m); gsub(/^[ \t]+|[ \t]+$/, "", st)
+        gsub(/`/, "", r)
+        print r "\t" m "\t" st; exit
+      }
+    }' "$FARM_ROOT/Projects/registry.md"
+}
+
+json_escape() {
+  "$NODE_BIN" -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "$1"
+}
+
+cmd_run() {
+  local slug="${1:?Укажите slug проекта из Projects/registry.md}"; shift
+  local task="$*"
+  [[ -n "$task" ]] || { log "Пустая задача"; return 2; }
+  [[ -n "$NODE_BIN" ]] || { log "Не найден node (нужен Node 22+)"; return 3; }
+
+  local row repo mode proj_status
+  row="$(registry_row "$slug")"
+  [[ -n "$row" ]] || { log "Проект '$slug' не найден в Projects/registry.md"; return 3; }
+
+  IFS=$'\t' read -r repo mode proj_status <<< "$row"
+  if [[ "$proj_status" != "ready" ]]; then
+    log "Проект '$slug' имеет статус '$proj_status' (нужен ready)"
+    return 3
+  fi
+
+  repo="${repo/#\~/$HOME}"
+  [[ "$repo" == /* ]] || repo="$FARM_ROOT/$repo"
+  repo="$(cd "$repo" 2>/dev/null && pwd)" || { log "Папка репозитория не найдена: $repo"; return 3; }
+
+  mkdir -p "$FARM_ROOT/runs"
+  FARM_LOCK_FILE="$FARM_ROOT/runs/$slug.lock"
+  if [[ "$FARM_USE_WORKTREE" != "1" && -f "$FARM_LOCK_FILE" ]]; then
+    local lock_pid
+    lock_pid="$(cat "$FARM_LOCK_FILE" 2>/dev/null || true)"
+    if [[ -n "$lock_pid" ]] && kill -0 "$lock_pid" 2>/dev/null; then
+      log "Для '$slug' уже идёт прогон (PID $lock_pid). Включите FARM_USE_WORKTREE=1 для параллели."
+      return 4
+    fi
+    rm -f "$FARM_LOCK_FILE"
+  fi
+  if [[ "$FARM_USE_WORKTREE" != "1" ]]; then
+    echo $$ > "$FARM_LOCK_FILE"
+    trap '[[ -n "${FARM_LOCK_FILE:-}" ]] && rm -f "$FARM_LOCK_FILE"' EXIT
+  fi
+
+  local run="$slug-$(date +%m%d%H%M%S)"
+  local prompt="$task"
+  if [[ "$mode" == "flow" ]]; then
+    prompt="Выполни задачу строго по скиллу .agents/skills/flow/SKILL.md: $task. Гейты: агент. Все решения на гейтах записывай в docs/flow/<slug>/00-state.md с обоснованием. Запрещено выполнять git push, ssh, деплой, git reset --hard и удалять ветки. В конце верни короткую сводку: ветка, git log --oneline от базы, результаты тестов и что проверить человеку."
+  fi
+
+  local model_label effort_label
+  if [[ "$FARM_ENGINE" == "claude" ]]; then
+    model_label="$FARM_CLAUDE_MODEL"
+    effort_label="$FARM_CLAUDE_EFFORT"
+  else
+    model_label="${FARM_CODEX_MODEL:-codex-default}"
+    effort_label="$FARM_CODEX_EFFORT"
+  fi
+
+  cat > "$FARM_ROOT/runs/$run.meta.json" <<JSON
+{"run":$(json_escape "$run"),"slug":$(json_escape "$slug"),"engine":$(json_escape "$FARM_ENGINE"),"repo":$(json_escape "$repo"),"mode":$(json_escape "$mode"),"task":$(json_escape "$task"),"model":$(json_escape "$model_label"),"effort":$(json_escape "$effort_label"),"worktree":$([[ "$FARM_USE_WORKTREE" == "1" ]] && echo true || echo false),"started":$(json_escape "$(date +%Y-%m-%dT%H:%M:%S)")}
+JSON
+
+  log "run $run · engine=$FARM_ENGINE · $slug ($mode) → $repo"
+
+  local exit_code=0
+  if [[ "$FARM_DRY_RUN" == "1" ]]; then
+    printf 'DRY-RUN OK: engine=%s slug=%s mode=%s repo=%s\n' "$FARM_ENGINE" "$slug" "$mode" "$repo" > "$FARM_ROOT/runs/$run.out.md"
+    printf '[dry-run] prompt length: %d chars\n' "${#prompt}" > "$FARM_ROOT/runs/$run.err"
+    echo "0" > "$FARM_ROOT/runs/$run.exit"
+    echo "$run"
+    return 0
+  fi
+
+  if [[ "$FARM_ENGINE" == "codex" ]]; then
+    local codex_bin
+    codex_bin="$(command -v codex || true)"
+    [[ -n "$codex_bin" ]] || { log "Не найден codex CLI"; echo "127" > "$FARM_ROOT/runs/$run.exit"; return 127; }
+
+    local -a cmd=("$codex_bin" exec -C "$repo" -s workspace-write --approve-for-me -c "model_reasoning_effort=\"$FARM_CODEX_EFFORT\"" --json -o "$FARM_ROOT/runs/$run.out.md")
+    [[ -n "$FARM_CODEX_MODEL" ]] && cmd+=(-m "$FARM_CODEX_MODEL")
+    [[ "$FARM_USE_WORKTREE" == "1" ]] && cmd+=(--worktree)
+    cmd+=("$prompt")
+
+    "${cmd[@]}" < /dev/null > "$FARM_ROOT/runs/$run.jsonl" 2> "$FARM_ROOT/runs/$run.err" || exit_code=$?
+
+  elif [[ "$FARM_ENGINE" == "claude" ]]; then
+    local claude_bin
+    claude_bin="$(command -v claude || true)"
+    [[ -n "$claude_bin" ]] || { log "Не найден claude CLI"; echo "127" > "$FARM_ROOT/runs/$run.exit"; return 127; }
+
+    local -a mcp_allow=()
+    if [[ -f "$repo/.mcp.json" ]]; then
+      while IFS= read -r name; do
+        [[ -n "$name" ]] && mcp_allow+=("mcp__$name")
+      done < <("$NODE_BIN" -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const k of Object.keys(j.mcpServers||{}))console.log(k)' "$repo/.mcp.json" 2>/dev/null || true)
+    fi
+
+    local -a cmd=("$claude_bin" -p "$prompt"
+      --model "$FARM_CLAUDE_MODEL" --effort "$FARM_CLAUDE_EFFORT"
+      --permission-mode dontAsk
+      --allowedTools "Bash" "Edit" "Write" "Agent" "Skill" "${mcp_allow[@]}"
+      --disallowedTools "Bash(git push:*)" "Bash(ssh:*)" "Bash(scp:*)" "Bash(git reset --hard:*)" "Bash(git clean:*)" "Bash(git branch -D:*)" "Bash(sudo:*)" "Bash(rm -rf:*)"
+      --max-turns "$FARM_MAX_TURNS"
+      --output-format json)
+    [[ "$FARM_USE_WORKTREE" == "1" ]] && cmd+=(--worktree "farm-$run")
+
+    ( cd "$repo" && "${cmd[@]}" < /dev/null > "$FARM_ROOT/runs/$run.json" 2> "$FARM_ROOT/runs/$run.err" ) || exit_code=$?
+  else
+    log "Неизвестный FARM_ENGINE='$FARM_ENGINE' (допустимо: codex | claude)"
+    echo "2" > "$FARM_ROOT/runs/$run.exit"
+    return 2
+  fi
+
+  echo "$exit_code" > "$FARM_ROOT/runs/$run.exit"
+  log "run $run завершён, код $exit_code"
+  echo "$run"
+  return 0
+}
+
+start_bg() {
+  local name="$1" pidfile="$FARM_ROOT/logs/$1.pid" logfile="$FARM_ROOT/logs/$1.log"
+  shift
+  mkdir -p "$FARM_ROOT/logs" "$FARM_ROOT/runs"
+  if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+    log "$name уже запущен (PID $(cat "$pidfile"))"
+    return 0
+  fi
+  nohup "$@" >> "$logfile" 2>&1 &
+  echo $! > "$pidfile"
+  log "$name запущен (PID $(cat "$pidfile"))"
+}
+
+stop_bg() {
+  local name="$1" pidfile="$FARM_ROOT/logs/$1.pid"
+  if [[ -f "$pidfile" ]]; then
+    kill "$(cat "$pidfile")" 2>/dev/null || true
+    rm -f "$pidfile"
+    log "$name остановлен"
+  fi
+}
+
+cmd_up() {
+  [[ -n "$NODE_BIN" ]] || { log "Не найден node"; return 1; }
+  start_bg web env FARM_ROOT="$FARM_ROOT" FARM_WEB_PORT="$FARM_WEB_PORT" "$NODE_BIN" "$FARM_ROOT/web/server.mjs"
+  log "веб: http://localhost:$FARM_WEB_PORT"
+  if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then
+    start_bg bot env FARM_ROOT="$FARM_ROOT" "$NODE_BIN" "$FARM_ROOT/bot/telegram.mjs"
+  else
+    log "bot не запущен: задайте TELEGRAM_BOT_TOKEN и TELEGRAM_ALLOWED_USER_IDS в config/farm.env"
+  fi
+}
+
+cmd_down() {
+  stop_bg bot
+  stop_bg web
+}
+
+cmd_status() {
+  for svc in web bot; do
+    local pf="$FARM_ROOT/logs/$svc.pid"
+    if [[ -f "$pf" ]] && kill -0 "$(cat "$pf")" 2>/dev/null; then
+      log "$svc: запущен (PID $(cat "$pf"))"
+    else
+      log "$svc: остановлен"
+    fi
+  done
+  curl -sf --max-time 2 "http://127.0.0.1:$FARM_WEB_PORT/api/state" >/dev/null \
+    && log "веб отвечает: http://localhost:$FARM_WEB_PORT" \
+    || log "веб не отвечает на порту $FARM_WEB_PORT"
+}
+
+cmd_doctor() {
+  log "движок по умолчанию: $FARM_ENGINE (worktree=$FARM_USE_WORKTREE)"
+  for bin in node codex claude git php; do
+    if command -v "$bin" >/dev/null 2>&1; then
+      log "$bin: $(command -v "$bin")"
+    else
+      log "$bin: не найден"
+    fi
+  done
+  if [[ -f "$FARM_ROOT/Projects/registry.md" ]]; then
+    log "реестр: $FARM_ROOT/Projects/registry.md ($(grep -c '^| [a-z0-9]' "$FARM_ROOT/Projects/registry.md" || true) проект)"
+  else
+    log "реестр: отсутствует Projects/registry.md"
+  fi
+  if [[ -f "$ENV_FILE" ]]; then
+    log "env: найден ($ENV_FILE)"
+    [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]] && log "TELEGRAM_BOT_TOKEN: задан" || log "TELEGRAM_BOT_TOKEN: пустой"
+    [[ -n "${TELEGRAM_ALLOWED_USER_IDS:-}" ]] && log "TELEGRAM_ALLOWED_USER_IDS: задан" || log "TELEGRAM_ALLOWED_USER_IDS: пустой (бот откажется принимать команды!)"
+  else
+    log "env: нет config/farm.env (скопируйте config/farm.env.example)"
+  fi
+}
+
+case "${1:-}" in
+  up) cmd_up ;;
+  down) cmd_down ;;
+  restart) cmd_down; sleep 1; cmd_up ;;
+  status) cmd_status ;;
+  doctor) cmd_doctor ;;
+  run) shift; cmd_run "$@" ;;
+  web) exec env FARM_ROOT="$FARM_ROOT" FARM_WEB_PORT="$FARM_WEB_PORT" "$NODE_BIN" "$FARM_ROOT/web/server.mjs" ;;
+  bot) exec env FARM_ROOT="$FARM_ROOT" "$NODE_BIN" "$FARM_ROOT/bot/telegram.mjs" ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
+esac
