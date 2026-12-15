@@ -2,7 +2,7 @@
 
 Стенд второго потока воркшопа [«Agentic Bitrix: разработка на 1С-Битрикс через AI-агентов»](https://bxmax.ru/workshops/agentic-bitrix), декабрь 2026 года. Ведёт Кирилл Новожилов.
 
-В репозитории лежат материалы первых четырёх занятий (1, 3, 8 и 10 декабря): настройка окружения и скиллов, модуль `ws.faq` по Spec Driven Development, рефакторинг легаси-раздела «Вакансии» в модуль `ws.vacancies`, пирамида тестов `tests/`, перекрёстное ревью по скиллу `bitrix-code-review`, фиксы багов №1 и №11 (CSRF), общие git-хуки, CI, стресс-тест `pest-plugin-stressless` и тегированный кеш компонента. Следующие занятия (5–6) будут добавляться сюда же.
+В репозитории лежат материалы первых пяти занятий (1, 3, 8, 10 и 15 декабря): настройка окружения и скиллов, модуль `ws.faq` по Spec Driven Development, рефакторинг легаси-раздела «Вакансии» в модуль `ws.vacancies`, пирамида тестов `tests/`, перекрёстное ревью по скиллу `bitrix-code-review`, фиксы багов №1 и №11 (CSRF), общие git-хуки, CI, стресс-тест `pest-plugin-stressless`, тегированный кеш компонента, а также проектный скилл `project-context`, read-only MCP-сервер `bitrix-stand` на PHP 8.5, субагенты `analyzer` / `reviewer` / `clarifier` с шаблонами под разные харнессы и скилл `/init` (`project-init`). Финальное занятие 6 (конвейер `/flow`, headless-запуск и ферма) будет добавлено сюда же.
 
 Репозиторий первого (сентябрьского) потока: [`bxmaximum/workshop-agentic-bitrix`](https://github.com/bxmaximum/workshop-agentic-bitrix).
 
@@ -34,13 +34,20 @@ git switch -c my-step cp-08
 | [`cp-11`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-11) | `ccd3821` | Занятие 4 · шаг 3: аудит безопасности `docs/review/2026-12-10-vacancies-security.md` и закрытие критической находки CSRF (баг №11) в форме отклика и `ajax.php?action=favorite` + Feature и e2e тесты |
 | [`cp-12`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-12) | `ad49583` | Занятие 4 · шаг 4: общие скрипты проверок `.githooks/lib/` (`php-bin.sh`, `lint-file.sh`, `unit.sh`), git-хук `.githooks/pre-commit` и GitHub Actions `.github/workflows/ci.yml` |
 | [`cp-13`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-13) | `7cdd532` | Занятие 4 · шаг 5: тегированный кеш компонента `LegacyVacanciesComponent` (`startResultCache`, `ws_vacancies`, персональные `FORM`/`IS_FAVORITE`/`sessid` мимо кеша, сброс тегов при отклике) и замер `pest-plugin-stressless` до/после |
+| [`cp-14`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-14) | `6e4bece` | Занятие 5 · шаг 1 (15 декабря): проектный скилл `.agents/skills/project-context/` (предметка `ws.vacancies`/`ws.faq`, правило `SPAM`, `seed.php`, команды и грабли) |
+| [`cp-15`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-15) | `10ad76e` | Занятие 5 · шаг 2: read-only MCP-сервер `bitrix-stand` на PHP 8.5 (`mcp/sdk ^0.10`, `mcp/run.sh`), `SqlGuard` + 22 Unit-теста в `tests/`, подключение в `.codex/config.toml` и шаблоны для Claude Code / Cursor в `mcp/configs/` |
+| [`cp-16`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-16) | `1ca81d8` | Занятие 5 · шаг 3: read-only субагенты `analyzer`, `reviewer`, `clarifier` в `.codex/agents/*.toml` и кросс-харнесс шаблоны с матрицей отличий в `docs/harness-templates/` |
+| [`cp-17`](https://github.com/bxmaximum/workshop-agentic-bitrix-2026-12/tree/cp-17) | `b0cd852` | Занятие 5 · шаг 4: скилл `/init` (`.agents/skills/project-init/`) для переноса агентного слоя на свой проект, обновлённые `AGENTS.md` и `README.md` |
 
 ## Что где
 
 | Путь | Что внутри |
 |---|---|
 | `AGENTS.md` | правила D7, индекс скиллов и команды стенда для агентов |
-| `.agents/skills/` | 50 скиллов `bitrix-framework-skills`, `pest-browser-characterization` и `bitrix-code-review` |
+| `.agents/skills/` | 50 скиллов `bitrix-framework-skills`, `pest-browser-characterization`, `bitrix-code-review`, `project-context` и `project-init` |
+| `mcp/` | read-only MCP-сервер `bitrix-stand` на PHP 8.5 (`mcp/sdk ^0.10`), общая обёртка `mcp/run.sh` и шаблоны подключения `mcp/configs/` |
+| `.codex/` | проектный конфиг Codex (`config.toml` с MCP `bitrix-stand` и read-only субагенты `agents/{analyzer,reviewer,clarifier}.toml`) |
+| `docs/harness-templates/` | матрица отличий харнессов (Codex / Claude Code / Cursor) и готовые шаблоны субагентов + команды `/init` |
 | `docs/flow/ws-faq/` | спека, план, задачи и состояние модуля `ws.faq` |
 | `docs/flow/ws-vacancies/` | спека «баг-в-баг», план, задачи, состояние и таблица ревью по 7 красным флагам |
 | `docs/review/` | отчёты перекрёстного ревью по скиллу `bitrix-code-review` |
@@ -50,7 +57,7 @@ git switch -c my-step cp-08
 | `www/local/modules/ws.vacancies/` | модуль раздела «Вакансии»: `Internals/Model`, `Internals/Repository`, `Internals/Presenter`, `Public/Dto`, `Public/Service` (занятия 3–4) |
 | `www/local/components/legacy/vacancies/` | компонент раздела: `class.php` с тегированным кешем и проверкой CSRF, `ajax.php`, тонкий шаблон |
 | `www/vacancies/` | публичные точки входа `/vacancies/` и `/vacancies/ajax.php` |
-| `tests/` | пирамида тестов на Pest 5: `Unit` (5), `Integration` (8), `Feature` (10) + плагин `pest-plugin-stressless` |
+| `tests/` | пирамида тестов на Pest 5: `Unit` (27: `VacancyPresenter` + `SqlGuard`), `Integration` (8), `Feature` (10) + плагин `pest-plugin-stressless` |
 | `e2e/` | отдельный проект браузерных тестов на Pest 5 + Playwright (67 тестов, 242 проверки) |
 | `.githooks/` | общие скрипты `lib/{php-bin,lint-file,unit}.sh` и git-хук `pre-commit` |
 | `.github/workflows/ci.yml` | GitHub Actions: `php -l` по `www/local` и Unit-тесты Pest на каждый push и PR |
@@ -67,11 +74,12 @@ git switch -c my-step cp-08
 export PATH="$HOME/Library/Application Support/Omut/bin/shims:$PATH"
 ```
 
-Поставить зависимости корня, пирамиды тестов и браузерных тестов:
+Поставить зависимости корня, MCP-сервера, пирамиды тестов и браузерных тестов:
 
 ```bash
 composer install
-cd tests && composer install
+cd mcp && composer install
+cd ../tests && composer install
 cd ../e2e && composer install && npm install && npx playwright install chromium
 ```
 

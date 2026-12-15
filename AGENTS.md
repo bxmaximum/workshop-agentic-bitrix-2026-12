@@ -32,7 +32,8 @@
 | Битрикс24 | `bitrix24-rest-api`, `bitrix24-ai-tools`, `bitrix24-crm`, `bitrix24-tasks`, `bitrix24-im`, `bitrix24-portal` |
 | Тестирование легаси | `pest-browser-characterization` (отдельный `e2e/` на Pest 5 + Playwright) |
 | Контроль качества и ревью | `bitrix-code-review` (перекрёстное read-only ревью по чек-листу SQLi/XSS/CSRF/прав/D7) |
-| Контекст проекта | `project-context` (предметка `ws.vacancies` и `ws.faq`, правило `SPAM`, `seed.php`, команды и грабли стенда) |
+| Контекст проекта | `project-context` (предметка `ws.vacancies` и `ws.faq`, правило `SPAM`, `seed.php`, MCP `bitrix-stand`, команды и грабли стенда) |
+| Перенос на свой проект | `project-init` (`/init`: интервью + read-only `analyzer` → создание/актуализация `AGENTS.md` и проектных скиллов) |
 
 ## Стенд и команды (Omut)
 
@@ -42,4 +43,6 @@
 - Сброс данных стенда «Вакансии»: `php docs/legacy/seed.php` (из корня сайта).
 - Браузерные тесты: `cd e2e && ./vendor/bin/pest` (при другом хосте — `SITE_URL=http://workshop.bitrix ./vendor/bin/pest`).
 - Пирамида тестов модуля (`Unit`, `Integration`, `Feature`): `cd tests && composer test` (по отдельности: `composer test:unit`, `composer test:integration`, `composer test:feature`).
+- Read-only MCP стенда `bitrix-stand`: `mcp/` (`cd mcp && composer install`, запуск через `mcp/run.sh`, подключено в `.codex/config.toml`; шаблоны для Claude Code и Cursor в `mcp/configs/`).
+- Read-only субагенты (`analyzer`, `reviewer`, `clarifier`): для Codex в `.codex/agents/*.toml`, шаблоны для Claude Code и Cursor в `docs/harness-templates/`.
 - При рефакторинге легаси каталог `e2e/tests/` не редактировать без явного указания человека.
