@@ -133,14 +133,14 @@ describe('VacancyRepository и VacancyService — выборки на БД ст�
 });
 
 describe('VacancyResponseRepository и ResponseService — отклики и валидация', function () {
-    test('счётчики откликов senior-php: валидных 2, но недельный включает SPAM и даёт 3 (баг №2)', function () {
+    test('счётчики откликов senior-php и сводка сайдбара исключают SPAM (фикс бага №2)', function () {
         $vacancyRepo = new VacancyRepository();
         $responseRepo = new VacancyResponseRepository();
         $senior = $vacancyRepo->findActive(code: 'senior-php-bitrix');
 
         expect($senior)->not->toBeNull();
         expect($responseRepo->getValidCountByVacancyId($senior->id))->toBe(2)
-            ->and($responseRepo->getWeekCountIncludingSpam($senior->id))->toBe(3);
+            ->and($responseRepo->getWeekValidCount($senior->id))->toBe(2);
 
         $summary = $responseRepo->getWeekSummary();
         expect($summary)->toBe(['count' => 7, 'vacancies' => 6]);

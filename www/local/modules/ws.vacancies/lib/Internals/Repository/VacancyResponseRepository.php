@@ -13,6 +13,8 @@ use Ws\Vacancies\Public\Dto\VacancyResponseInputDto;
 
 final class VacancyResponseRepository
 {
+    private const EXCLUDED_STATUS = 'SPAM';
+
     public function create(VacancyResponseInputDto $dto): Result
     {
         $result = new Result();
@@ -45,10 +47,9 @@ final class VacancyResponseRepository
             return 0;
         }
 
-        return LegacyVacancyResponseTable::getCount([
+        return LegacyVacancyResponseTable::getCount($this->validFilter([
             '=VACANCY_ID' => $vacancyId,
-            '!=STATUS' => 'SPAM',
-        ]);
+        ]));
     }
 
     /**
@@ -65,10 +66,9 @@ final class VacancyResponseRepository
         $map = array_fill_keys($ids, 0);
         $rows = LegacyVacancyResponseTable::getList([
             'select' => ['VACANCY_ID', 'CNT'],
-            'filter' => [
+            'filter' => $this->validFilter([
                 '@VACANCY_ID' => $ids,
-                '!=STATUS' => 'SPAM',
-            ],
+            ]),
             'group' => ['VACANCY_ID'],
             'runtime' => [
                 new ExpressionField('CNT', 'COUNT(*)'),
@@ -82,9 +82,9 @@ final class VacancyResponseRepository
     }
 
     /**
-     * Сохраняем баг №2: недельный счётчик на детальной включает SPAM.
+     * Валидные отклики за последние 7 дней (SPAM исключён — фикс бага №2).
      */
-    public function getWeekCountIncludingSpam(int $vacancyId): int
+    public function getWeekValidCount(int $vacancyId): int
     {
         if ($vacancyId <= 0) {
             return 0;
@@ -92,10 +92,10 @@ final class VacancyResponseRepository
 
         $weekAgo = (new DateTime())->add('-7 days');
 
-        return LegacyVacancyResponseTable::getCount([
+        return LegacyVacancyResponseTable::getCount($this->validFilter([
             '=VACANCY_ID' => $vacancyId,
             '>=CREATED' => $weekAgo,
-        ]);
+        ]));
     }
 
     /**
@@ -106,10 +106,9 @@ final class VacancyResponseRepository
         $weekAgo = (new DateTime())->add('-7 days');
         $row = LegacyVacancyResponseTable::getList([
             'select' => ['CNT', 'VAC'],
-            'filter' => [
+            'filter' => $this->validFilter([
                 '>=CREATED' => $weekAgo,
-                '!=STATUS' => 'SPAM',
-            ],
+            ]),
             'runtime' => [
                 new ExpressionField('CNT', 'COUNT(*)'),
                 new ExpressionField('VAC', 'COUNT(DISTINCT %s)', ['VACANCY_ID']),
@@ -120,5 +119,18 @@ final class VacancyResponseRepository
             'count' => $row ? (int)$row['CNT'] : 0,
             'vacancies' => $row ? (int)$row['VAC'] : 0,
         ];
+    }
+
+    /**
+     * Единый критерий валидного отклика для всех счётчиков репозитория.
+     *
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    private function validFilter(array $extra = []): array
+    {
+        return array_merge($extra, [
+            '!=STATUS' => self::EXCLUDED_STATUS,
+        ]);
     }
 }

@@ -28,7 +28,7 @@ description: "Предметка, команды и договорённости
 ## Реестр багов и сверка фактов
 
 - `docs/bugfix_plan.md` — реестр 18 багов раздела и матрица обновления e2e (§3).
-- Уже закрыты на занятии 4: **баг №1** (`sort=views` в SQL через `Reference` + `IFNULL`) и **баг №11** (CSRF `check_bitrix_sessid()` в форме отклика и `POST` в `ajax.php?action=favorite`).
+- Уже закрыты на занятиях 4 и 6: **баг №1** (`sort=views` в SQL через `Reference` + `IFNULL`), **баг №2** (`SPAM` исключён через единый `validFilter()` в `VacancyResponseRepository`) и **баг №11** (CSRF `check_bitrix_sessid()` в форме отклика и `POST` в `ajax.php?action=favorite`).
 - **Важно:** ожидаемые числа в `docs/bugfix_plan.md` всегда сверяй с кодом и живой БД — реестр составлен в занятии 3, и отдельные цифры (например, сводка сайдбара для бага №2) могут отличаться от фактических данных после `seed.php`.
 
 ## Команды стенда (Omut, PHP 8.5)

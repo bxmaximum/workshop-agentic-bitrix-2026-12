@@ -57,7 +57,7 @@ final class StatService
 
     public function getWeekResponseCount(int $vacancyId): int
     {
-        return $this->responseRepository->getWeekCountIncludingSpam($vacancyId);
+        return $this->responseRepository->getWeekValidCount($vacancyId);
     }
 
     /**
