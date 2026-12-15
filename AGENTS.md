@@ -32,6 +32,7 @@
 | Битрикс24 | `bitrix24-rest-api`, `bitrix24-ai-tools`, `bitrix24-crm`, `bitrix24-tasks`, `bitrix24-im`, `bitrix24-portal` |
 | Тестирование легаси | `pest-browser-characterization` (отдельный `e2e/` на Pest 5 + Playwright) |
 | Контроль качества и ревью | `bitrix-code-review` (перекрёстное read-only ревью по чек-листу SQLi/XSS/CSRF/прав/D7) |
+| Контекст проекта | `project-context` (предметка `ws.vacancies` и `ws.faq`, правило `SPAM`, `seed.php`, команды и грабли стенда) |
 
 ## Стенд и команды (Omut)
 
