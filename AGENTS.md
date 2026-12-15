@@ -34,6 +34,7 @@
 | Контроль качества и ревью | `bitrix-code-review` (перекрёстное read-only ревью по чек-листу SQLi/XSS/CSRF/прав/D7) |
 | Контекст проекта | `project-context` (предметка `ws.vacancies` и `ws.faq`, правило `SPAM`, `seed.php`, MCP `bitrix-stand`, команды и грабли стенда) |
 | Перенос на свой проект | `project-init` (`/init`: интервью + read-only `analyzer` → создание/актуализация `AGENTS.md` и проектных скиллов) |
+| Конвейер задачи | `flow` (`/flow`: 5 субагентов `clarifier → planner → implementer ⇄ reviewer → docs-keeper`, 3 гейта, режимы человек/агент) |
 
 ## Стенд и команды (Omut)
 
@@ -44,5 +45,5 @@
 - Браузерные тесты: `cd e2e && ./vendor/bin/pest` (при другом хосте — `SITE_URL=http://workshop.bitrix ./vendor/bin/pest`).
 - Пирамида тестов модуля (`Unit`, `Integration`, `Feature`): `cd tests && composer test` (по отдельности: `composer test:unit`, `composer test:integration`, `composer test:feature`).
 - Read-only MCP стенда `bitrix-stand`: `mcp/` (`cd mcp && composer install`, запуск через `mcp/run.sh`, подключено в `.codex/config.toml`; шаблоны для Claude Code и Cursor в `mcp/configs/`).
-- Read-only субагенты (`analyzer`, `reviewer`, `clarifier`): для Codex в `.codex/agents/*.toml`, шаблоны для Claude Code и Cursor в `docs/harness-templates/`.
+- Субагенты (`analyzer`, `reviewer`, `clarifier` — read-only; `planner`, `implementer`, `docs-keeper` — workspace-write): для Codex в `.codex/agents/*.toml`, шаблоны для Claude Code и Cursor в `docs/harness-templates/`.
 - При рефакторинге легаси каталог `e2e/tests/` не редактировать без явного указания человека.

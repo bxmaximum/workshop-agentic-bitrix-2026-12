@@ -20,16 +20,19 @@
 
 ## Быстрое подключение на своём стенде
 
-- **Codex:** уже работает из коробки — `.codex/config.toml` и `.codex/agents/{analyzer,reviewer,clarifier}.toml` лежат в репозитории.
+- **Codex:** уже работает из коробки — `.codex/config.toml` и 6 ролей в `.codex/agents/{analyzer,clarifier,planner,implementer,reviewer,docs-keeper}.toml` лежат в репозитории.
 - **Claude Code:**
   ```bash
   cp mcp/configs/claude.mcp.json .mcp.json
-  mkdir -p .claude/agents && cp docs/harness-templates/claude-agents/*.md .claude/agents/
+  mkdir -p .claude/agents .claude/commands
+  cp docs/harness-templates/claude-agents/*.md .claude/agents/
+  cp docs/harness-templates/commands/*.md .claude/commands/
   ```
 - **Cursor:**
   ```bash
-  mkdir -p .cursor/agents
+  mkdir -p .cursor/agents .cursor/commands
   cp mcp/configs/cursor.mcp.json .cursor/mcp.json
   cp docs/harness-templates/cursor-agents/*.md .cursor/agents/
+  cp docs/harness-templates/commands/*.md .cursor/commands/
   ```
   *(В Cursor достаточно положить агентов в `.claude/agents/` — он читает их напрямую, но шаблон с `readonly: true` даёт нативный read-only режим Cursor.)*
