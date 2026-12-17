@@ -91,7 +91,7 @@ cmd_run() {
   local run="$slug-$(date +%m%d%H%M%S)"
   local prompt="$task"
   if [[ "$mode" == "flow" ]]; then
-    prompt="Выполни задачу строго по скиллу .agents/skills/flow/SKILL.md: $task. Гейты: агент. Все решения на гейтах записывай в docs/flow/<slug>/00-state.md с обоснованием. Запрещено выполнять git push, ssh, деплой, git reset --hard и удалять ветки. В конце верни короткую сводку: ветка, git log --oneline от базы, результаты тестов и что проверить человеку."
+    prompt="Выполни задачу строго по скиллу .agents/skills/flow/SKILL.md: $task. Гейты: агент. Сразу при старте создай docs/flow/<slug>/00-state.md и обновляй строку «| Стадия | ... |» при входе в КАЖДУЮ стадию (Уточнение → План → Реализация → Ревью (круг N) → Целостность → Готово), записывая решения на гейтах с обоснованием — по этому файлу канбан-доска фермы в реальном времени переносит задачу по колонкам. Запрещено выполнять git push, ssh, деплой, git reset --hard и удалять ветки. В конце верни короткую сводку: ветка, git log --oneline от базы, результаты тестов и что проверить человеку."
   fi
 
   local model_label effort_label
@@ -104,7 +104,7 @@ cmd_run() {
   fi
 
   cat > "$FARM_ROOT/runs/$run.meta.json" <<JSON
-{"run":$(json_escape "$run"),"slug":$(json_escape "$slug"),"engine":$(json_escape "$FARM_ENGINE"),"repo":$(json_escape "$repo"),"mode":$(json_escape "$mode"),"task":$(json_escape "$task"),"model":$(json_escape "$model_label"),"effort":$(json_escape "$effort_label"),"worktree":$([[ "$FARM_USE_WORKTREE" == "1" ]] && echo true || echo false),"started":$(json_escape "$(date +%Y-%m-%dT%H:%M:%S)")}
+{"run":$(json_escape "$run"),"slug":$(json_escape "$slug"),"engine":$(json_escape "$FARM_ENGINE"),"repo":$(json_escape "$repo"),"mode":$(json_escape "$mode"),"task":$(json_escape "$task"),"model":$(json_escape "$model_label"),"effort":$(json_escape "$effort_label"),"worktree":$([[ "$FARM_USE_WORKTREE" == "1" ]] && echo true || echo false),"started":$(json_escape "$(date +%Y-%m-%dT%H:%M:%S%z)")}
 JSON
 
   log "run $run · engine=$FARM_ENGINE · $slug ($mode) → $repo"
@@ -121,9 +121,9 @@ JSON
   if [[ "$FARM_ENGINE" == "codex" ]]; then
     local codex_bin
     codex_bin="$(command -v codex || true)"
-    [[ -n "$codex_bin" ]] || { log "Не найден codex CLI"; echo "127" > "$FARM_ROOT/runs/$run.exit"; return 127; }
+    [[ -n "$codex_bin" ]] || { log "Не найден codex CLI"; echo "127" > "$FARM_ROOT/runs/$run.exit"; echo "$run"; return 127; }
 
-    local -a cmd=("$codex_bin" exec -C "$repo" -s workspace-write --approve-for-me -c "model_reasoning_effort=\"$FARM_CODEX_EFFORT\"" --json -o "$FARM_ROOT/runs/$run.out.md")
+    local -a cmd=("$codex_bin" exec -C "$repo" --approve-for-me -c "model_reasoning_effort=\"$FARM_CODEX_EFFORT\"" --json -o "$FARM_ROOT/runs/$run.out.md")
     [[ -n "$FARM_CODEX_MODEL" ]] && cmd+=(-m "$FARM_CODEX_MODEL")
     [[ "$FARM_USE_WORKTREE" == "1" ]] && cmd+=(--worktree)
     cmd+=("$prompt")
@@ -133,7 +133,7 @@ JSON
   elif [[ "$FARM_ENGINE" == "claude" ]]; then
     local claude_bin
     claude_bin="$(command -v claude || true)"
-    [[ -n "$claude_bin" ]] || { log "Не найден claude CLI"; echo "127" > "$FARM_ROOT/runs/$run.exit"; return 127; }
+    [[ -n "$claude_bin" ]] || { log "Не найден claude CLI"; echo "127" > "$FARM_ROOT/runs/$run.exit"; echo "$run"; return 127; }
 
     local -a mcp_allow=()
     if [[ -f "$repo/.mcp.json" ]]; then
@@ -155,13 +155,14 @@ JSON
   else
     log "Неизвестный FARM_ENGINE='$FARM_ENGINE' (допустимо: codex | claude)"
     echo "2" > "$FARM_ROOT/runs/$run.exit"
+    echo "$run"
     return 2
   fi
 
   echo "$exit_code" > "$FARM_ROOT/runs/$run.exit"
   log "run $run завершён, код $exit_code"
   echo "$run"
-  return 0
+  return "$exit_code"
 }
 
 start_bg() {

@@ -1,6 +1,6 @@
 # `farm/` — кросс-харнесс автоферма агентов (Agentic Bitrix 2.0)
 
-Минимальная автономная ферма без npm-зависимостей (чистый **Node 22+** и **bash**): принимает задачу из Telegram, находит проект в `Projects/registry.md`, запускает headless-агента (**`codex exec`** или **`claude -p`**) в репозитории проекта по конвейеру `/flow` (`Гейты: агент`) и присылает итог в Telegram + показывает прогресс на веб-панели `http://localhost:4420` по SSE.
+Минимальная автономная ферма без npm-зависимостей (чистый **Node 22+** и **bash**): принимает задачу из Telegram, находит проект в `Projects/registry.md`, запускает headless-агента (**`codex exec`** или **`claude -p`**) в репозитории проекта по конвейеру `/flow` (`Гейты: агент`) и присылает итог в Telegram + показывает живую **Канбан-доску по 6 стадиям `/flow`** (`Уточнение → План → Реализация → Ревью → Целостность → Готово`) на `http://localhost:4420` по SSE.
 
 ```text
 Телефон (Telegram) ──▶ farm/bot/telegram.mjs (allowlist, Long Polling)
@@ -38,7 +38,7 @@
 
 - **Строгий allowlist:** если `TELEGRAM_ALLOWED_USER_IDS` пуст, бот не стартует; сообщения чужих пользователей отбрасываются.
 - **Секреты вне Git:** `farm/config/farm.env` в `.gitignore`, права `600`.
-- **Никакого `git push` и деплоя:** в `codex exec` включён `-s workspace-write --approve-for-me`, в `claude -p` — `--disallowedTools` на `git push`, `ssh`, `scp`, `git reset --hard`, `sudo`, `rm -rf`. Ветку мерджит и пушит только человек.
+- **Никакого `git push` и деплоя:** в `codex exec` включён `--approve-for-me` (включает песочницу `workspace-write` автоматически), в `claude -p` — `--disallowedTools` на `git push`, `ssh`, `scp`, `git reset --hard`, `sudo`, `rm -rf`. Ветку мерджит и пушит только человек.
 - **Защита от гонки:** lock-файл на `slug` не даёт двум прогонам драться в одном каталоге. Для параллельных задач включи `FARM_USE_WORKTREE=1` (`--worktree`).
 
 ## Проверка без траты токенов (dry-run)

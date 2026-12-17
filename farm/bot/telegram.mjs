@@ -20,7 +20,13 @@ if (existsSync(envFile)) {
     const idx = trimmed.indexOf('=')
     if (idx === -1) continue
     const k = trimmed.slice(0, idx).trim()
-    const v = trimmed.slice(idx + 1).trim().replace(/^["']|["']$/g, '')
+    let v = trimmed.slice(idx + 1).trim()
+    if ((v.startsWith('"') && v.includes('"', 1)) || (v.startsWith("'") && v.includes("'", 1))) {
+      const q = v[0]
+      v = v.slice(1, v.indexOf(q, 1))
+    } else {
+      v = v.replace(/\s+#.*$/, '').trim()
+    }
     if (!process.env[k]) process.env[k] = v
   }
 }
@@ -66,6 +72,7 @@ async function tg(method, body = {}) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(35_000),
   })
   const data = await res.json()
   if (!data.ok) throw new Error(`Telegram ${method}: ${data.description || res.status}`)
@@ -103,6 +110,12 @@ function readRunResult(runId) {
     }
   }
   return ''
+}
+
+function readRunError(runId) {
+  const errFile = join(RUNS_DIR, `${runId}.err`)
+  if (!existsSync(errFile)) return ''
+  return readFileSync(errFile, 'utf8').trim().slice(-1500)
 }
 
 async function handleMessage(msg) {
@@ -172,10 +185,13 @@ async function handleMessage(msg) {
     const runId = stdout.trim().split('\n').pop() || ''
     const sec = Math.round((Date.now() - startedAt) / 1000)
     const summary = runId ? readRunResult(runId) : ''
+    const runErr = runId ? readRunError(runId) : ''
     const header = code === 0
       ? `Готово: ${proj.slug} (${runId}, ${sec} с)`
       : `Ошибка (код ${code}): ${proj.slug} (${runId || 'без runId'}, ${sec} с)`
-    const body = summary || stderr.trim().slice(-1200) || 'Подробности в веб-панели.'
+    const body = code === 0
+      ? (summary || 'Готово. Подробности на канбан-доске.')
+      : (runErr || summary || stderr.trim().slice(-1200) || 'Подробности на канбан-доске.')
     try {
       await reply(chatId, `${header}\n\n${body}`)
     } catch (e) {
@@ -195,7 +211,8 @@ async function poll() {
         if (u.message) handleMessage(u.message).catch(e => log(`handleMessage: ${e.message}`))
       }
     } catch (e) {
-      log(`poll error: ${e.message}`)
+      const detail = e?.cause?.message || e?.message || String(e)
+      log(`poll error: ${detail}`)
       await new Promise(r => setTimeout(r, 3000))
     }
   }
